@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
+  clientUpdateView,
   draftMessage,
   groupUpdates,
   type UpdateEvent,
@@ -64,4 +65,24 @@ test("drafts a plain-text message with headings and date notes", () => {
   )
   assert.match(msg, /Coming up\n• Vendor portal \(new date to be confirmed\)/)
   assert.doesNotMatch(msg, /Blocked/)
+})
+
+test("clientUpdateView lists what the client has not heard, with a ready draft and the last message sent", () => {
+  const items = groupUpdates(
+    [ev("e1", "task_completed", "a", "2026-10-21T08:00:00Z"), ev("e2", "deadline_changed", "b", "2026-10-22T08:00:00Z")],
+    tasks
+  )
+  const v = clientUpdateView("Asia", items, { message: "Hi Asia team, last week...", when: "10 Oct, 09:00" }, "2026-10-25")
+  assert.equal(v.project, "Asia")
+  assert.deepEqual(v.items, [
+    { title: "Add Preset", status: "Done", since: "2026-10-21T08:00:00Z" },
+    { title: "PDF export", status: "In progress", newDeadline: "2026-10-30", since: "2026-10-22T08:00:00Z" },
+  ])
+  assert.match(v.draft!, /^Hi Asia team, here's our latest progress/)
+  assert.deepEqual(v.lastSent, { message: "Hi Asia team, last week...", when: "10 Oct, 09:00" })
+})
+
+test("clientUpdateView has no draft when there is nothing new", () => {
+  const v = clientUpdateView("Asia", [], null, "2026-10-25")
+  assert.deepEqual(v, { project: "Asia", items: [], draft: null, lastSent: null })
 })

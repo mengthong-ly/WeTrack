@@ -104,3 +104,25 @@ export function draftMessage(
     "Let us know if you have any questions.",
   ].join("\n\n")
 }
+
+// A project's pending client update as the agent API shows it: one entry per task, the default message, and the last
+// message sent (for tone). `newDeadline` is there only when the date moved; null means the date was removed.
+export function clientUpdateView(
+  projectName: string,
+  items: UpdateItem[],
+  lastSent: { message: string; when: string } | null,
+  todayIso: string
+) {
+  const heading = new Map(BUCKETS.map((b) => [b.key, b.heading]))
+  return {
+    project: projectName,
+    items: items.map((i) => ({
+      title: i.title,
+      status: heading.get(i.bucket)!,
+      ...(i.deadlineMoved !== undefined && { newDeadline: i.deadlineMoved }),
+      since: i.since,
+    })),
+    draft: items.length ? draftMessage(projectName, items, todayIso) : null,
+    lastSent,
+  }
+}

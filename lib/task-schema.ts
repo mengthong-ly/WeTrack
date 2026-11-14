@@ -14,7 +14,9 @@ const optionalText = z
 
 export const taskFields = z.object({
   title: z.string().trim().min(1, "Give the task a title.").max(200),
-  description: optionalText,
+  description: optionalText.describe(
+    "What the task is and why it matters, in plain words anyone on the team can follow. Markdown: short paragraphs, - bullets, - [ ] checklists, **bold**. Up to 5000 characters; null for none."
+  ),
   projectId: z.string().min(1, "Pick a project."),
   /** The lead assignee alone (the 3D workspace, quick capture); `assigneeIds` is everyone, and wins when both are sent. */
   assigneeId: z.string().nullable(),

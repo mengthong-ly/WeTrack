@@ -26,6 +26,8 @@ The Team page shows this line with the real URL and key when a key is created. R
 | --- | --- | --- |
 | `wetrack_report` | Workspace report; `project` scopes it | `GET /api/agent/report` |
 | `wetrack_list_tasks` | Tasks; `q`, `status`, `project`, `assignee` | `GET /api/agent/tasks` |
+| `wetrack_get_task` | One task in full: description, sub-tasks, latest 10 notes | `GET /api/agent/tasks/<id>` |
+| `wetrack_client_update_draft` | What a project's client has not heard yet, plus a draft; read-only | `GET /api/agent/client-update?project=<id>` |
 | `wetrack_create_task` | Create a task; returns `{ id }` | `POST /api/agent/tasks` |
 | `wetrack_update_task` | Change fields of task `id` | `PATCH /api/agent/tasks/<id>` |
 | `wetrack_add_note` | Note `body` on task `id` | `POST /api/agent/tasks/<id>/notes` |
@@ -53,6 +55,12 @@ To run these calls without a prompt each, the user adds the permission rule `Bas
 # dates are "YYYY-MM-DD"; progress is 0-100; parentId makes a sub-task in the parent's project
 .claude/skills/wetrack/wt.sh POST /api/agent/tasks '{"title":"Fix login redirect","description":null,"projectId":"<project id>","assigneeId":null,"assigneeIds":["<user id>"],"type":"bug_fix","priority":"normal","status":"not_started","progress":0,"startDate":null,"deadline":"2026-11-20"}'
 # -> {"id":"<new task id>"}
+
+# One task in full: { ...task, type, description, startDate, parent, subtasks[], notes: { total, items[] } }; notes are newest first, at most 10
+.claude/skills/wetrack/wt.sh GET /api/agent/tasks/<task id>
+
+# Client update draft: { project, items[], draft, lastSent }; items are tasks the client has not heard about; draft is null when there are none
+.claude/skills/wetrack/wt.sh GET "/api/agent/client-update?project=<project id>"
 
 # Update: send only the keys that change (same fields as create, minus parentId)
 .claude/skills/wetrack/wt.sh PATCH /api/agent/tasks/<task id> '{"status":"review","progress":90}'
@@ -88,6 +96,7 @@ A note is a task comment: it notifies the assignee, the creator and everyone alr
 
 ## Rules
 
+- Load the `wetrack-writer` skill before writing any text into WeTrack (a description, a note) or drafting a client update or report summary for people outside engineering.
 - Write only what the user asked for.
 - Ask before changing more than 3 tasks in one go.
 - `HTTP 401` (REST, or the MCP endpoint) means the key is expired, revoked or removed: tell the user to create a new one on the Team page.

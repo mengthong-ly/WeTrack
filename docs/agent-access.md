@@ -7,6 +7,10 @@ Connect Claude Code to your WeTrack workspace so you can ask for a progress repo
 
 A key you create in WeTrack acts as you: your workspace, your role. Everything Claude does shows in the Logs with `via: "agent"`.
 
+## Writing for non-technical readers
+
+The repo ships a second skill, `wetrack-writer`. When Claude writes a task description, a progress note, a client update or a report summary, it writes in plain words: the point first, dates with weekdays, jargon replaced or explained once, and a next step for the reader. The MCP server also sends a short version of these rules to every client when it connects. To use the skill in every project, copy `.claude/skills/wetrack-writer/` to `~/.claude/skills/`.
+
 ## Quick start
 
 1. **Create a key.** Open **Team** in WeTrack, find the **API keys** card, name the key (for example "Laptop"), and choose **Create key**. Copy the setup lines right away: the key is shown once and WeTrack keeps only a hash of it.
@@ -23,7 +27,7 @@ Run this once in your own terminal (not through Claude), using the line the Team
 claude mcp add --transport http wetrack https://<your-wetrack-host>/api/mcp --header "Authorization: Bearer <your key>"
 ```
 
-Restart Claude Code. Five tools appear: `wetrack_report`, `wetrack_list_tasks`, `wetrack_create_task`, `wetrack_update_task` and `wetrack_add_note`. Claude uses them when you ask about WeTrack.
+Restart Claude Code. Seven tools appear: `wetrack_report`, `wetrack_list_tasks`, `wetrack_get_task`, `wetrack_client_update_draft`, `wetrack_create_task`, `wetrack_update_task` and `wetrack_add_note`. Claude uses them when you ask about WeTrack.
 
 - Claude Code stores the header as written, so the key lives in its config file. The default scope is `local` (this project, only you); `--scope user` makes it available in every project. Avoid `--scope project` with a literal key: that writes a `.mcp.json` you might commit.
 - To share a config with a team without a key in it, commit a `.mcp.json` whose header reads `"Authorization": "Bearer ${WETRACK_API_KEY}"`. Claude Code fills in `${WETRACK_API_KEY}` from each person's own environment.
@@ -85,6 +89,8 @@ Both run the same operations. Tool inputs use the same JSON keys as the REST bod
 | --- | --- | --- |
 | `wetrack_report` | `GET /api/agent/report?project=<id>` | `project` is optional. Lists in the report hold at most 10 entries; `totals` has the full counts. |
 | `wetrack_list_tasks` | `GET /api/agent/tasks?q=&status=&project=&assignee=` | Filters combine. `assignee` is a user id or `me`. Returns `{ tasks, more }`; `more: true` means narrow the filters. An unknown filter value returns an empty list, not an error. |
+| `wetrack_get_task` | `GET /api/agent/tasks/<id>` | One task in full: description (Markdown), sub-tasks and the latest 10 notes, newest first, with the total. |
+| `wetrack_client_update_draft` | `GET /api/agent/client-update?project=<id>` | Read-only. What the project's client has not been told yet, a default message, and the last message sent. Sending stays in the app. |
 | `wetrack_create_task` | `POST /api/agent/tasks` | Returns `{ "id": "..." }`. |
 | `wetrack_update_task` | `PATCH /api/agent/tasks/<id>` | Returns `{}`. |
 | `wetrack_add_note` | `POST /api/agent/tasks/<id>/notes` | Body `{ "body": "..." }`. |
@@ -133,7 +139,7 @@ curl -sS -H "Authorization: Bearer $WETRACK_API_KEY" "$WETRACK_URL/api/agent/rep
 | Task input schemas (shared with the UI actions) | `lib/task-schema.ts` |
 | Key table and migration | `agent_key` in `lib/db/schema.ts`, `drizzle/0020_*.sql` |
 | Key management | API keys card on Team: `components/agent-keys-card.tsx`, `createAgentKey` / `revokeAgentKey` in `app/actions.ts` |
-| Claude Code skill | `.claude/skills/wetrack/SKILL.md`, `wt.sh` |
+| Claude Code skills | `.claude/skills/wetrack/SKILL.md`, `wt.sh`; `.claude/skills/wetrack-writer/` (how to write for non-technical readers) |
 
 Writes run through the same server actions as the UI (`createTask`, `updateTask`, `addComment`), so validation, notifications and the audit log stay in one place. Inside `asAgent`, `requireMember()` returns the key's owner; outside it a key authenticates nothing.
 

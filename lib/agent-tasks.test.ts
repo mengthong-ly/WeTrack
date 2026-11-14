@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { compactTask, matchTasks, TASK_LIST_LIMIT, type TaskLike } from "./agent-tasks.ts"
+import { compactTask, matchTasks, TASK_LIST_LIMIT, taskDetail, type TaskLike } from "./agent-tasks.ts"
 import type { TaskRow } from "./queries.ts"
 
 // Compile-time only (checked by `pnpm typecheck`): a real TaskRow must be usable as a TaskLike.
@@ -57,3 +57,35 @@ test("compactTask keeps only the agent keys and renders updatedAt as ISO", () =>
 })
 
 test("list limit", () => assert.equal(TASK_LIST_LIMIT, 50))
+
+test("taskDetail adds the description, sub-tasks and the latest notes to the compact task", () => {
+  const d = taskDetail(
+    {
+      ...rows[0],
+      type: "bug_fix",
+      description: "Users land on **/home** after login.",
+      startDate: "2026-11-01",
+      parent: { id: "t0", title: "Login revamp" },
+      subtasks: [{ id: "s1", title: "Repro", status: "completed", deadline: null }],
+    },
+    {
+      total: 12,
+      rows: [
+        { body: "API is merged.", createdAt: "2026-11-10T09:00:00.000Z", author: { name: "Dara" } },
+        { body: "Left by a removed user.", createdAt: "2026-11-09T09:00:00.000Z", author: null },
+      ],
+    },
+  )
+  assert.equal(d.title, "Fix login bug")
+  assert.equal(d.type, "bug_fix")
+  assert.equal(d.description, "Users land on **/home** after login.")
+  assert.deepEqual(d.parent, { id: "t0", title: "Login revamp" })
+  assert.deepEqual(d.subtasks, [{ id: "s1", title: "Repro", status: "completed", deadline: null }])
+  assert.deepEqual(d.notes, {
+    total: 12,
+    items: [
+      { author: "Dara", at: "2026-11-10T09:00:00.000Z", body: "API is merged." },
+      { author: null, at: "2026-11-09T09:00:00.000Z", body: "Left by a removed user." },
+    ],
+  })
+})
