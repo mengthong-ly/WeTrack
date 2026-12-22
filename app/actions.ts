@@ -604,7 +604,7 @@ async function ownPost(orgId: string, postId: string) {
   return db.query.post.findFirst({ where: and(eq(post.id, postId), eq(post.organizationId, orgId)) })
 }
 
-// A post on a project's feed. Its images are uploaded first (uploadImage); only this workspace's are accepted.
+// A post on a project's feed. Its images are uploaded first (uploadImage); only the author's own are accepted.
 export async function createPost(projectId: string, input: { body: string; imageIds: string[] }): Promise<Result> {
   const me = await requireMember()
   const parsed = postInput.safeParse(input)
@@ -613,7 +613,8 @@ export async function createPost(projectId: string, input: { body: string; image
   if (!body && !imageIds.length) return { error: "Write something or add an image." }
   if (!(await ownProject(me.orgId, projectId))) return { error: "Project not found." }
   if (imageIds.length) {
-    const owned = await db.$count(attachment, and(eq(attachment.organizationId, me.orgId), inArray(attachment.id, imageIds)))
+    const mine = and(eq(attachment.organizationId, me.orgId), eq(attachment.uploaderId, me.user.id))
+    const owned = await db.$count(attachment, and(mine, inArray(attachment.id, imageIds)))
     if (owned !== imageIds.length) return { error: "An image didn't upload. Try again." }
   }
   const [row] = await db
@@ -637,14 +638,15 @@ export async function addPostComment(postId: string, body: string): Promise<Resu
   return {}
 }
 
-// Authors delete their own posts; owners and admins delete any.
+// Authors delete their own posts; owners and admins delete any. The image files stay: an attachment id can also be a
+// project logo, a feedback screenshot or part of a description, so deleting a post must not delete the file.
+// ponytail: orphaned files, same as images removed from Markdown; sweep unreferenced rows if the bucket grows.
 export async function deletePost(postId: string): Promise<Result> {
   const me = await requireMember()
   const p = await ownPost(me.orgId, postId)
   if (!p) return { error: "That post no longer exists." }
   if (p.authorId !== me.user.id && me.role === "member") return { error: "Only its author or an admin can delete it." }
   await db.delete(post).where(eq(post.id, postId))
-  await Promise.all(p.imageIds.map(deleteImage))
   await audit(me, "post.delete", { projectId: p.projectId, targetId: postId, label: postLabel(p.body) })
   refresh()
   return {}
