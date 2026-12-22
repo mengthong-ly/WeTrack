@@ -12,6 +12,17 @@ export function googleError(status: number): string {
   return "Google Calendar didn't accept the meeting. Try again."
 }
 
+// The address of a linked Google account, read from the id token Better Auth stored when it was linked (our own
+// database, so no signature check). Null when there's no token or no email in it.
+export function googleEmail(idToken: string | null): string | null {
+  try {
+    const email = JSON.parse(Buffer.from(idToken!.split(".")[1], "base64url").toString()).email
+    return typeof email === "string" ? email : null
+  } catch {
+    return null
+  }
+}
+
 export type Slot = { startsAt: Date; endsAt: Date }
 
 export type MeetingLike = {

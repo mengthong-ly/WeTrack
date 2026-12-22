@@ -1,6 +1,6 @@
 "use server"
 
-import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNull, like, ne, sql } from "drizzle-orm"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -12,6 +12,7 @@ import { auth, passkeyName } from "@/lib/auth"
 import { db } from "@/lib/db"
 import {
   activity,
+  account,
   agentKey,
   passkey,
   attachment,
@@ -32,6 +33,7 @@ import {
   postComment,
   pushSubscription,
   session as authSession,
+  verification,
   shareLink,
   task,
   taskAssignee,
@@ -43,6 +45,7 @@ import { createEvent, deleteEvent, googleToken } from "@/lib/google"
 import { JOIN_CODE_DAYS, newJoinCode, normalizeJoinCode } from "@/lib/join-code"
 import {
   formatSlot,
+  googleEmail,
   googleError,
   joinUrl,
   LEAD_MINUTES,
@@ -956,10 +959,23 @@ export async function revokeAgentKey(id: string): Promise<Result> {
   return {}
 }
 
-// A passkey you no longer trust (a lost phone): it stops signing you in, every other device you're signed in on
-// is signed out and stops getting push notifications (they show task titles), in case one of them is the lost
-// one. This browser stays signed in and keeps its push (`keepEndpoint`, its own subscription). One transaction:
-// the passkey never goes while the other sessions stay, so a failure can be retried.
+// After removing a way in you no longer trust (a lost phone's passkey, a Google account you don't know): every
+// other device you're signed in on is signed out and stops getting push notifications (they show task titles), and
+// a Google link still waiting on Google's consent screen can't finish (its state row, which names you, is gone).
+// This browser stays signed in and keeps its push (`keepEndpoint`, its own subscription). Runs inside the removal's
+// transaction, so the way in never goes while the rest stays: a failure can be retried.
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+async function lockOthersOut(tx: Tx, userId: string, keepToken: string, keepEndpoint?: string) {
+  await tx.delete(authSession).where(and(eq(authSession.userId, userId), ne(authSession.token, keepToken)))
+  await tx
+    .delete(pushSubscription)
+    .where(and(eq(pushSubscription.userId, userId), keepEndpoint ? ne(pushSubscription.endpoint, keepEndpoint) : undefined))
+  await tx
+    .delete(verification)
+    .where(and(like(verification.identifier, "auth-state:%"), like(verification.value, `%"userId":"${userId}"%`)))
+}
+
 export async function removePasskey(id: string, keepEndpoint?: string): Promise<Result> {
   const me = await requireMember()
   const live = await requireLiveSession()
@@ -968,15 +984,30 @@ export async function removePasskey(id: string, keepEndpoint?: string): Promise<
       .delete(passkey)
       .where(and(eq(passkey.id, id), eq(passkey.userId, me.user.id)))
       .returning({ name: passkey.name, aaguid: passkey.aaguid })
-    if (!gone) return null
-    await tx.delete(authSession).where(and(eq(authSession.userId, me.user.id), ne(authSession.token, live.session.token)))
-    await tx
-      .delete(pushSubscription)
-      .where(and(eq(pushSubscription.userId, me.user.id), keepEndpoint ? ne(pushSubscription.endpoint, keepEndpoint) : undefined))
+    if (gone) await lockOthersOut(tx, me.user.id, live.session.token, keepEndpoint)
     return gone
   })
   if (!row) return { error: "Passkey not found." }
   await audit(me, "passkey.remove", { targetId: id, label: passkeyName(row) })
+  refresh()
+  return {}
+}
+
+// A linked Google account signs in as you (even with another address), so one you don't know is a way in for
+// someone else. Unlinking also stops meetings going to its calendar. Only your own; never your sign-in email.
+export async function unlinkGoogle(id: string, keepEndpoint?: string): Promise<Result> {
+  const me = await requireMember()
+  const live = await requireLiveSession()
+  const row = await db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(account)
+      .where(and(eq(account.id, id), eq(account.userId, me.user.id), eq(account.providerId, "google")))
+      .returning({ idToken: account.idToken })
+    if (gone) await lockOthersOut(tx, me.user.id, live.session.token, keepEndpoint)
+    return gone
+  })
+  if (!row) return { error: "Google account not found." }
+  await audit(me, "google.unlink", { targetId: id, label: googleEmail(row.idToken) ?? "Google account" })
   refresh()
   return {}
 }
