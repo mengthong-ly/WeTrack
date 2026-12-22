@@ -9,11 +9,12 @@ import { toast } from "sonner"
 import { updateTask } from "@/app/actions"
 import {
   PriorityChip,
+  ProgressCircle,
   ProjectDot,
   StatusText,
   AvatarStack,
 } from "@/components/bits"
-import { ProgressBar, spring } from "@/components/motion-bits"
+import { spring } from "@/components/motion-bits"
 import type { TaskPriority, TaskStatus } from "@/lib/db/enums"
 import { formatDate, HEALTH, PRIORITY } from "@/lib/labels"
 import type { Health } from "@/lib/schedule"
@@ -43,6 +44,7 @@ export function TaskCard({
   readOnly = false,
   compact = false,
   narrow = false,
+  selected = false,
 }: {
   task: TaskCardData
   index?: number
@@ -50,6 +52,8 @@ export function TaskCard({
   compact?: boolean
   // A compact row in a side column: title only, no project or status, so the title has room.
   narrow?: boolean
+  /** The task open in the panel. */
+  selected?: boolean
 }) {
   const [, start] = useTransition()
   const [done, setDone] = useOptimistic(task.status === "completed")
@@ -113,7 +117,7 @@ export function TaskCard({
   return (
     <motion.li
       {...motionProps}
-      className="group relative rounded-card bg-muted/80 p-4 transition-colors hover:bg-muted sm:p-5"
+      className={cn("group relative rounded-card bg-muted/80 p-4 transition-colors hover:bg-muted sm:p-5", selected && "task-selected")}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
         <PriorityChip priority={task.priority} />
@@ -155,6 +159,7 @@ export function TaskCard({
           ) : (
             <Link
               href={taskHref(task.projectId, task.id)}
+              aria-current={selected || undefined}
               className={cn(
                 "block text-lg leading-snug transition-colors after:absolute after:inset-0 after:rounded-card sm:text-xl",
                 done &&
@@ -178,8 +183,7 @@ export function TaskCard({
         task.status === "blocked") &&
         !done && (
           <div className="mt-4 flex items-center gap-3 pl-9 text-xs text-muted-foreground">
-            <ProgressBar value={task.progress} className="max-w-48 flex-1" />
-            <span className="tabular">{task.progress}%</span>
+            <ProgressCircle value={task.progress} />
             {task.subtasks.total > 0 && (
               <span className="inline-flex items-center gap-1">
                 <ListChecksIcon className="size-3.5" />
@@ -203,7 +207,7 @@ function Check({ done, readOnly, onToggle }: { done: boolean; readOnly: boolean;
         className={cn(
           "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-[1.5px]",
           done
-            ? "border-foreground bg-foreground text-background"
+            ? "border-primary bg-primary text-primary-foreground"
             : "border-foreground/30"
         )}
       >
@@ -228,14 +232,14 @@ function Check({ done, readOnly, onToggle }: { done: boolean; readOnly: boolean;
         className="relative z-10 mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-foreground/30 transition-colors hover:border-foreground/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <motion.span
-          className="absolute inset-0 rounded-full bg-foreground"
+          className="absolute inset-0 rounded-full bg-primary"
           initial={false}
           animate={{ scale: done ? 1 : 0 }}
           transition={spring}
         />
         <motion.svg
           viewBox="0 0 24 24"
-          className="relative size-3.5 text-background"
+          className="relative size-3.5 text-primary-foreground"
           fill="none"
         >
           <motion.path
@@ -261,19 +265,21 @@ export function TaskList({
   readOnly,
   compact,
   narrow,
+  selectedId,
 }: {
   tasks: TaskCardData[]
   empty?: React.ReactNode
   readOnly?: boolean
   compact?: boolean
   narrow?: boolean
+  selectedId?: string | null
 }) {
   if (tasks.length === 0) return <>{empty}</>
   return (
     <motion.ul layout className={cn("relative flex flex-col", compact ? "gap-1.5" : "gap-2.5")}>
       <AnimatePresence mode="popLayout" initial={false}>
         {tasks.map((t, i) => (
-          <TaskCard key={t.id} task={t} index={i} readOnly={readOnly} compact={compact} narrow={narrow} />
+          <TaskCard key={t.id} task={t} index={i} readOnly={readOnly} compact={compact} narrow={narrow} selected={t.id === selectedId} />
         ))}
       </AnimatePresence>
     </motion.ul>

@@ -125,7 +125,7 @@ export function ProjectForm({ project, links: savedLinks = [] }: { project?: Ini
           <Input size="lg" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus placeholder="Acme website" />
         </FormField>
 
-        <FormField label="Description" hint="Optional. Shown under the project's name on its Overview.">
+        <FormField label="Description" hint="Optional. What the project is for.">
           <Textarea name="description" defaultValue={project?.description ?? ""} maxLength={2000} rows={4} placeholder="What is this project? Who is it for?" />
         </FormField>
 

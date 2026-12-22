@@ -34,3 +34,10 @@ test("a blank task goes to me unless the preset says otherwise", () => {
   assert.equal(blankTask({ assigneeId: "u2", status: "blocked" }, "me").assigneeId, "u2")
   assert.equal(blankTask({ status: "blocked" }, "me").status, "blocked")
 })
+
+test("a blank task goes to nobody when that person isn't in the project", () => {
+  const projects = [{ id: "p1", name: "One", color: "", memberIds: ["u2"] }]
+  assert.deepEqual(blankTask({ projectId: "p1" }, "me", projects).assigneeIds, [])
+  assert.equal(blankTask({ projectId: "p1" }, "me", projects).assigneeId, null)
+  assert.deepEqual(blankTask({ projectId: "p1" }, "u2", projects).assigneeIds, ["u2"])
+})

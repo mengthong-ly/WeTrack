@@ -8,7 +8,7 @@ import { useEffect, useRef, useTransition } from "react"
 import { toast } from "sonner"
 
 import { deleteTask, markTaskSeen, updateTask } from "@/app/actions"
-import { AvatarStack, Crumbs, ProjectDot, StatusText } from "@/components/bits"
+import { AvatarStack, Crumbs, ProjectDot, StatusIcon, StatusText } from "@/components/bits"
 import { TaskMenu } from "@/components/task-menu"
 import { FocusLayout, PanelToggle, SideSection, Tuned } from "@/components/editor-tools"
 import { ImageGallery } from "@/components/image-gallery"
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 import { useCloseRoute } from "@/components/workspace-drawer"
 import type { TaskPriority, TaskStatus, TaskType } from "@/lib/db/enums"
 import { uploadTo } from "@/lib/image"
-import { formatDate, HEALTH, PRIORITY, STATUS } from "@/lib/labels"
+import { formatDate, HEALTH, PRIORITY } from "@/lib/labels"
 import type { MemberLite, ProjectLite } from "@/lib/options"
 import { taskHref, tasksHref } from "@/lib/routes"
 import type { MeetingItem } from "@/lib/queries"
@@ -270,10 +270,10 @@ function Contents({ family, current }: { family: TaskDetailData["family"]; curre
             style={{ paddingLeft: `${0.75 + f.depth * 1}rem` }}
             className={cn(
               "flex h-9 items-center gap-2.5 rounded-row pr-3 text-sm outline-none transition-[background-color,color,scale] focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-97",
-              here ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
+              here ? "task-selected text-foreground" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
             )}
           >
-            <span aria-hidden className={cn("size-2 shrink-0 rounded-full bg-current", STATUS[f.status].className, f.status === "not_started" && "bg-transparent ring-1 ring-current")} />
+            <StatusIcon status={f.status} />
             <span className={cn("truncate", f.status === "completed" && "line-through decoration-foreground/30")}>{f.title}</span>
           </Link>
         )

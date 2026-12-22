@@ -41,7 +41,7 @@ export function NewProject({ variant = "tile" }: { variant?: "tile" | "button" |
       className={
         variant === "tile"
           ? "flex min-h-48 w-full flex-col items-center justify-center gap-2 rounded-tile border-2 border-dashed border-foreground/10 text-muted-foreground transition hover:border-foreground/25 hover:text-foreground"
-          : "inline-flex h-10 items-center gap-2 rounded-full bg-muted px-4 text-sm transition-[background-color,color,scale] hover:bg-foreground hover:text-background active:scale-95"
+          : "inline-flex h-10 items-center gap-2 rounded-full bg-muted px-4 text-sm transition-[background-color,color,scale] hover:bg-primary hover:text-primary-foreground active:scale-95"
       }
     >
       <PlusIcon className={variant === "tile" ? "size-6" : "size-4"} />

@@ -54,7 +54,7 @@ function Check({ on }: { on: boolean }) {
       aria-hidden
       className={cn(
         "grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors",
-        on ? "border-foreground bg-foreground text-background" : "border-foreground/30"
+        on ? "border-primary bg-primary text-primary-foreground" : "border-foreground/30"
       )}
     >
       {on && (

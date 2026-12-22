@@ -12,3 +12,17 @@ export function plainText(md: string) {
     .replace(/\s+/g, " ")
     .trim()
 }
+
+// A note's images apart from its words, so a feed can show them as a strip under the text.
+export function splitImages(md: string): { text: string; srcs: string[] } {
+  const srcs: string[] = []
+  const text = md
+    .replace(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g, (_, src: string) => {
+      srcs.push(src)
+      return ""
+    })
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+  return { text, srcs }
+}

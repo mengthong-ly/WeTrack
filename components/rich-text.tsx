@@ -106,6 +106,8 @@ export function RichText({
         heading: { levels: [1, 2, 3] },
         underline: false, // not Markdown
         link: { openOnClick: !editable, autolink: true, defaultProtocol: "https" },
+        // The empty line after a closing list or image is for typing on; saved text would grow by it a beat after loading.
+        ...(!editable && { trailingNode: false as const }),
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -319,7 +321,7 @@ const SlashCommand = Extension.create<{ suggestion: Omit<Parameters<typeof Sugge
 })
 
 const iconButton =
-  "grid size-8 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 aria-pressed:bg-foreground aria-pressed:text-background"
+  "grid size-8 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
 
 type Mark = { icon: LucideIcon; label: string; active: string; run: (e: Editor) => void }
 const marks: Mark[] = [

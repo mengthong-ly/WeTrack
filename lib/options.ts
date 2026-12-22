@@ -6,5 +6,8 @@ export const priorityOptions = TASK_PRIORITIES.map((v) => ({ value: v, label: PR
 export const typeOptions = TASK_TYPES.map((v) => ({ value: v, label: TYPE[v] }))
 export const UNASSIGNED = "none"
 
-export type ProjectLite = { id: string; name: string; color: string }
+/** `memberIds`: the people invited into it, the only ones its tasks can go to. */
+export type ProjectLite = { id: string; name: string; color: string; memberIds: string[] }
+/** Who is in a project; undefined when it isn't known (none picked yet, or archived). */
+export const memberIdsOf = (projects: ProjectLite[], projectId: string) => projects.find((p) => p.id === projectId)?.memberIds
 export type MemberLite = { id: string; name: string; image: string | null }

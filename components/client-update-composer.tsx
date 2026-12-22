@@ -1,11 +1,13 @@
 "use client"
 
+import { HistoryIcon, SendIcon } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { sendClientUpdate } from "@/app/actions"
 import { LoadMore } from "@/components/bits"
+import { DataEmpty } from "@/components/data-table"
 import { spring } from "@/components/motion-bits"
 import { CopyButton } from "@/components/share-link-card"
 import { Button } from "@/components/ui/button"
@@ -69,15 +71,16 @@ export function ClientUpdateComposer({
 
   if (items.length === 0) {
     return (
-      <p className="rounded-card bg-muted/60 px-5 py-8 text-center text-muted-foreground">
-        Nothing new to report. Completed tasks, status changes and moved
-        deadlines show up here.
-      </p>
+      <DataEmpty
+        icon={<SendIcon />}
+        title="Nothing new to report"
+        description="Completed tasks, status changes and moved deadlines show up here."
+      />
     )
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-2">
       <div className="flex flex-col gap-5">
         {BUCKETS.map(({ key, heading }) => {
           const group = items.filter((i) => i.bucket === key)
@@ -113,7 +116,7 @@ export function ClientUpdateComposer({
                             className={cn(
                               "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors",
                               on
-                                ? "border-foreground bg-foreground text-background"
+                                ? "border-primary bg-primary text-primary-foreground"
                                 : "border-foreground/30"
                             )}
                           >
@@ -203,8 +206,10 @@ export type SentUpdate = { id: string; when: string; itemCount: number; sentBy: 
 // Updates already sent to the client, newest first; older ones load on demand.
 export function UpdateHistory({ projectId, latest, total }: { projectId: string; latest: SentUpdate[]; total: number }) {
   const { rows, left, more, pending } = useFeed(latest, total, `/api/projects/${projectId}/updates`)
+  if (rows.length === 0)
+    return <DataEmpty icon={<HistoryIcon />} title="No updates sent yet" description="Updates you mark as sent are kept here." />
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 p-4 sm:p-5">
       <ul className="flex flex-col gap-2">
         {rows.map((h) => (
           <li key={h.id}>
@@ -219,7 +224,6 @@ export function UpdateHistory({ projectId, latest, total }: { projectId: string;
             </details>
           </li>
         ))}
-        {rows.length === 0 && <li className="text-sm text-muted-foreground">Sent updates will be listed here.</li>}
       </ul>
       <LoadMore left={left} pending={pending} onClick={more} label="Show older" className="bg-muted/60 ring-0 backdrop-blur-none hover:bg-muted" />
     </div>

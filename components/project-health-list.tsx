@@ -1,7 +1,6 @@
 import Link from "next/link"
 
-import { HealthBadge, ProjectDot } from "@/components/bits"
-import { ProgressBar } from "@/components/motion-bits"
+import { HealthBadge, ProgressCircle, ProjectDot } from "@/components/bits"
 import type { projectProgress } from "@/lib/dashboard"
 import { formatDate, HEALTH } from "@/lib/labels"
 
@@ -31,11 +30,8 @@ export function ProjectHealthList({
               {name}
               <HealthBadge health={p.health} className="ml-auto" />
             </div>
-            <div className="mt-2 flex items-center gap-3">
-              <ProgressBar value={p.progress} className="flex-1" />
-              <span className="tabular w-9 text-right text-xs text-muted-foreground">{p.progress}%</span>
-            </div>
-            <p className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <ProgressCircle value={p.progress} />
               <span>{p.open} open</span>
               {p.overdue > 0 && <span className={HEALTH.overdue.className}>{p.overdue} overdue</span>}
               {p.next && <span>· next due {formatDate(p.next.deadline)}</span>}

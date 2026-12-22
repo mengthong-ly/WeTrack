@@ -5,10 +5,11 @@ import { Inbox } from "@/components/inbox"
 import { MeetingBanner } from "@/components/meeting-banner"
 import { TaskPanel } from "@/components/task-panel"
 import { HeaderToolsSkeleton } from "@/components/page-skeleton"
+import { ProjectAside } from "@/components/project-aside"
 import { SidebarInset } from "@/components/ui/sidebar"
 import { UserMenu } from "@/components/user-menu"
 import { hasCalendar } from "@/lib/google"
-import { bannerMeetings, getProject, inbox, listMembers, listProjects, upcomingMeetings } from "@/lib/queries"
+import { bannerMeetings, getProject, inbox, listMembers, listProjects, toProjectLite, upcomingMeetings } from "@/lib/queries"
 import { requireMember } from "@/lib/session"
 import { attachmentSrc } from "@/lib/utils"
 
@@ -46,7 +47,7 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
       </SidebarInset>
       {/* Beside the page card, not inside it: a column of its own when the URL asks for one. */}
       <Suspense>
-        <Panel />
+        <Panel projectId={projectId} />
       </Suspense>
     </>
   )
@@ -88,15 +89,17 @@ async function Switcher({ projectId }: { projectId?: Promise<string> }) {
   )
 }
 
+// With no task open, a project's Tasks page shows its team and links there.
 // The lists are new arrays on every server render, which is how the panel knows to refetch.
-async function Panel() {
+async function Panel({ projectId }: { projectId?: Promise<string> }) {
   const me = await requireMember()
-  const [projects, members] = await Promise.all([listProjects(me.orgId), listMembers(me.orgId)])
+  const [projects, members, current] = await Promise.all([listProjects(me.orgId), listMembers(me.orgId), projectId])
   return (
     <TaskPanel
-      projects={projects.map(({ id, name, color }) => ({ id, name, color }))}
+      projects={projects.map(toProjectLite)}
       members={members.map(({ id, name, image }) => ({ id, name, image }))}
       meId={me.user.id}
+      aside={current && <ProjectAside projectId={current} />}
     />
   )
 }

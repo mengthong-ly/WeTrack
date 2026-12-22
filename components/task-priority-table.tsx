@@ -7,9 +7,8 @@ import { useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { updateTask } from "@/app/actions"
-import { AvatarStack, PriorityChip, ProjectDot } from "@/components/bits"
+import { AvatarStack, PriorityChip, ProgressCircle, ProjectDot, StatusIcon } from "@/components/bits"
 import { NEW_TASK_EVENT } from "@/components/command-menu"
-import { ProgressBar } from "@/components/motion-bits"
 import { Pick } from "@/components/pick"
 import type { BrowserTask } from "@/components/task-browser"
 import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from "@/lib/db/enums"
@@ -37,7 +36,7 @@ const STATUS_OPTIONS = TASK_STATUSES.map((s) => ({
   value: s,
   label: (
     <span className={cn("flex min-w-0 items-center gap-2", STATUS[s].className)}>
-      <span className="size-2 shrink-0 rounded-full bg-current" />
+      <StatusIcon status={s} />
       <span className="truncate">{STATUS[s].label}</span>
     </span>
   ),
@@ -55,7 +54,7 @@ type Patch = { status?: TaskStatus; priority?: TaskPriority }
 
 // The Priority view: one page of tasks grouped by priority. On narrow screens it scrolls sideways inside its sheet with the
 // title column pinned, so the page itself never scrolls horizontally.
-export function TaskPriorityTable({ tasks }: { tasks: BrowserTask[] }) {
+export function TaskPriorityTable({ tasks, selectedId }: { tasks: BrowserTask[]; selectedId?: string | null }) {
   const [collapsed, setCollapsed] = useState<TaskPriority[]>([])
   const [, start] = useTransition()
   // Edits show at once (a new priority moves the row to its group); the server result reconciles.
@@ -117,7 +116,7 @@ export function TaskPriorityTable({ tasks }: { tasks: BrowserTask[] }) {
                 </th>
               </tr>
               <AnimatePresence initial={false}>
-                {open && rows.map((t) => <Row key={t.id} task={t} onSave={(p) => save(t, p)} />)}
+                {open && rows.map((t) => <Row key={t.id} task={t} selected={t.id === selectedId} onSave={(p) => save(t, p)} />)}
               </AnimatePresence>
               {open && (
                 <tr>
@@ -141,7 +140,7 @@ export function TaskPriorityTable({ tasks }: { tasks: BrowserTask[] }) {
   )
 }
 
-function Row({ task: t, onSave }: { task: BrowserTask; onSave: (p: Patch) => void }) {
+function Row({ task: t, selected, onSave }: { task: BrowserTask; selected: boolean; onSave: (p: Patch) => void }) {
   const done = t.status === "completed"
   const late = !done && (t.health === "overdue" || t.health === "due_soon")
   const { done: subDone, total } = t.subtasks
@@ -150,7 +149,7 @@ function Row({ task: t, onSave }: { task: BrowserTask; onSave: (p: Patch) => voi
 
   return (
     <motion.tr
-      className="group"
+      className={cn("group", selected && "*:task-selected")}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.18 } }}
@@ -158,6 +157,7 @@ function Row({ task: t, onSave }: { task: BrowserTask; onSave: (p: Patch) => voi
       <td className={cn(cell, pinned)}>
         <Link
           href={taskHref(t.projectId, t.id)}
+          aria-current={selected || undefined}
           className={cn(
             "block truncate outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
             done && "text-muted-foreground line-through decoration-foreground/30"
@@ -178,8 +178,7 @@ function Row({ task: t, onSave }: { task: BrowserTask; onSave: (p: Patch) => voi
             <span className="tabular w-8">
               {subDone}/{total}
             </span>
-            <ProgressBar value={pct} className="w-14" />
-            <span className="tabular">{pct}%</span>
+            <ProgressCircle value={pct} label="Sub-tasks done" />
           </span>
         ) : (
           none

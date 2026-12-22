@@ -15,7 +15,7 @@ import { Pick, type Option } from "@/components/pick"
 import { nextSort, PAGE_SIZE, pageCount, pageWindow, type Sort, sortParams } from "@/lib/paging"
 import { cn, isTyping } from "@/lib/utils"
 
-// The one template every list page uses (Tasks, Feedback, Meetings, Projects): PageHead, a toolbar of
+// The one template every list page uses (Tasks, Meetings, Projects): PageHead, a toolbar of
 // FilterTabs / SearchField / FilterPick, then a DataFrame holding a coss Table (or DataEmpty) with DataPagination
 // in its footer. Checklist: DESIGN.md §4 "Data table page".
 
@@ -279,7 +279,7 @@ export function DataFrame({
       <div
         data-slot="card"
         className={cn(
-          "relative overflow-hidden rounded-xl border bg-card transition-opacity duration-200",
+          "relative overflow-clip rounded-xl border bg-card transition-opacity duration-200",
           pending && "opacity-60"
         )}
       >

@@ -15,20 +15,20 @@ export type GridTask = TaskCardData & { body: string | null }
 
 // The default Tasks view, like a shelf of documents: each task is a page-shaped card with its title, a
 // small rendered preview of its description, and its facts along the foot. The whole card opens the task.
-export function TaskGrid({ tasks, empty }: { tasks: GridTask[]; empty: React.ReactNode }) {
+export function TaskGrid({ tasks, empty, selectedId }: { tasks: GridTask[]; empty: React.ReactNode; selectedId?: string | null }) {
   if (tasks.length === 0) return <p className="rounded-card bg-muted/60 px-5 py-6 text-sm text-muted-foreground">{empty}</p>
   return (
     <motion.ul layout className="relative grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]">
       <AnimatePresence mode="popLayout" initial={false}>
         {tasks.map((t, i) => (
-          <DocCard key={t.id} task={t} index={i} />
+          <DocCard key={t.id} task={t} index={i} selected={t.id === selectedId} />
         ))}
       </AnimatePresence>
     </motion.ul>
   )
 }
 
-function DocCard({ task, index }: { task: GridTask; index: number }) {
+function DocCard({ task, index, selected }: { task: GridTask; index: number; selected: boolean }) {
   const done = task.status === "completed"
   const late = !done && (task.health === "overdue" || task.health === "due_soon")
   return (
@@ -41,7 +41,11 @@ function DocCard({ task, index }: { task: GridTask; index: number }) {
     >
       <Link
         href={taskHref(task.projectId, task.id)}
-        className="group flex h-80 flex-col rounded-tile bg-card p-5 shadow-sm ring-1 ring-foreground/5 outline-none transition-[box-shadow,scale] hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-99"
+        aria-current={selected || undefined}
+        className={cn(
+          "group flex h-80 flex-col rounded-tile bg-card p-5 shadow-sm ring-1 ring-foreground/5 outline-none transition-[box-shadow,scale] hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-99",
+          selected && "task-selected ring-primary"
+        )}
       >
         <h3 className={cn("line-clamp-2 text-lg leading-snug", done && "text-muted-foreground line-through decoration-foreground/30")}>
           {task.title}
@@ -106,7 +110,7 @@ function MiniDoc({ markdown }: { markdown: string }) {
         if (check)
           return (
             <p key={i} className="flex items-start gap-1.5">
-              <span className={cn("mt-[0.3em] size-2.5 shrink-0 rounded-full border border-foreground/30", check[1] !== " " && "border-foreground bg-foreground")} />
+              <span className={cn("mt-[0.3em] size-2.5 shrink-0 rounded-full border border-foreground/30", check[1] !== " " && "border-primary bg-primary")} />
               <span className={cn(check[1] !== " " && "line-through decoration-foreground/30")}>{inline(check[2])}</span>
             </p>
           )

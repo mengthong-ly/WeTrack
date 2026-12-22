@@ -24,6 +24,13 @@
   }
 }
 
+/* The task that's open, in any list view. Wins over the row's hover fill, and lifts the muted text to a blue that
+   still reads on the tint. */
+@utility task-selected {
+  background-color: var(--selected) !important;
+  --muted-foreground: var(--selected-muted);
+}
+
 @theme inline {
     --font-heading: var(--font-poppins), var(--font-sans);
     --font-sans: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
@@ -59,6 +66,16 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-primary-100: var(--primary-100);
+    --color-primary-200: var(--primary-200);
+    --color-primary-300: var(--primary-300);
+    --color-primary-400: var(--primary-400);
+    --color-primary-500: var(--primary-500);
+    --color-primary-600: var(--primary-600);
+    --color-primary-700: var(--primary-700);
+    --color-primary-800: var(--primary-800);
+    --color-primary-900: var(--primary-900);
+    --color-selected: var(--selected);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
@@ -94,8 +111,21 @@
     --card-foreground: #262626;
     --popover: #ffffff;
     --popover-foreground: #262626;
-    --primary: #262626;
-    --primary-foreground: #fafafa;
+    /* The primary blue, light to dark. Fills use 600 (white text on it is 5:1), text and icons 600 in light, 400 in dark. */
+    --primary-100: #e8f0ff;
+    --primary-200: #cfdfff;
+    --primary-300: #a6c5ff;
+    --primary-400: #6ea1ff;
+    --primary-500: #437ffb;
+    --primary-600: #2360e6;
+    --primary-700: #1c4cba;
+    --primary-800: #1b3f93;
+    --primary-900: #1a336f;
+    --primary: var(--primary-600);
+    --primary-foreground: #ffffff;
+    /* The task you're on. Opaque, so pinned cells and the table's tree lines sit on it cleanly. */
+    --selected: var(--primary-100);
+    --selected-muted: var(--primary-800);
     --secondary: #0000000a;
     --secondary-foreground: #262626;
     --muted: #0000000a;
@@ -112,7 +142,7 @@
     --warning-foreground: oklch(0.555 0.163 48.998);
     --border: #00000014;
     --input: #0000001a;
-    --ring: #a1a1a1;
+    --ring: var(--primary-500);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
@@ -121,12 +151,12 @@
     --radius: 0.875rem;
     --sidebar: #fafafa;
     --sidebar-foreground: #262626;
-    --sidebar-primary: #262626;
-    --sidebar-primary-foreground: #fafafa;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: #0000000a;
     --sidebar-accent-foreground: #262626;
     --sidebar-border: #0000000f;
-    --sidebar-ring: #a1a1a1;
+    --sidebar-ring: var(--primary-500);
 }
 
 .dark {
@@ -136,8 +166,8 @@
     --card-foreground: #f5f5f5;
     --popover: #151515;
     --popover-foreground: #f5f5f5;
-    --primary: #f5f5f5;
-    --primary-foreground: #262626;
+    --selected: color-mix(in oklab, var(--primary-600) 30%, var(--card));
+    --selected-muted: var(--primary-300);
     --secondary: #ffffff07;
     --secondary-foreground: #f5f5f5;
     --muted: #ffffff08;
@@ -151,7 +181,7 @@
     --warning-foreground: oklch(0.828 0.189 84.429);
     --border: #ffffff14;
     --input: #ffffff1c;
-    --ring: #8a8a8a;
+    --ring: var(--primary-400);
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);
@@ -159,12 +189,10 @@
     --chart-5: oklch(0.645 0.246 16.439);
     --sidebar: #090909;
     --sidebar-foreground: #f5f5f5;
-    --sidebar-primary: #f5f5f5;
-    --sidebar-primary-foreground: #262626;
     --sidebar-accent: #ffffff08;
     --sidebar-accent-foreground: #f5f5f5;
     --sidebar-border: #ffffff10;
-    --sidebar-ring: #a3a3a3;
+    --sidebar-ring: var(--primary-400);
 }
 
 /* Line-art field: a faint dot grid under the panel in dark, as on a technical drawing. */
@@ -264,11 +292,11 @@
     @apply grid size-5 cursor-pointer appearance-none place-items-center rounded-full border-[1.5px] border-foreground/30 transition-[background-color,border-color,scale] outline-none hover:border-foreground/60 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-90;
   }
   .rich ul[data-type="taskList"] > li input[type="checkbox"]:checked {
-    @apply border-foreground bg-foreground;
+    @apply border-primary bg-primary;
   }
-  /* The tick, as a mask so it takes the background colour in both themes. */
+  /* The tick, as a mask so it takes the text-on-primary colour. */
   .rich ul[data-type="taskList"] > li input[type="checkbox"]:checked::after {
-    @apply size-3 bg-background;
+    @apply size-3 bg-primary-foreground;
     content: "";
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
   }

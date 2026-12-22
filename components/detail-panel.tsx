@@ -13,18 +13,23 @@ import { DrawerTitle } from "@/components/ui/drawer"
 import { useSidebar } from "@/components/ui/sidebar"
 import { Layer, LayerBody } from "@/components/workspace-drawer"
 import { draftParam, stepId, taskIdFromHref } from "@/lib/panel"
-import { isTyping } from "@/lib/utils"
+import { cn, isTyping } from "@/lib/utils"
 
 const WIDE = "(min-width: 48rem)" // md: where the sidebar is a column too
 // Tablets and small laptops: the full sidebar and the panel don't both fit.
 const TIGHT = "(min-width: 48rem) and (max-width: 79.99rem)"
-const subscribe = (cb: () => void) => {
-  const q = matchMedia(WIDE)
+const ROOMY = "(min-width: 80rem)" // xl: the sidebar, a page and the panel all fit
+const watch = (query: string) => (cb: () => void) => {
+  const q = matchMedia(query)
   q.addEventListener("change", cb)
   return () => q.removeEventListener("change", cb)
 }
+const watchWide = watch(WIDE)
+const watchRoomy = watch(ROOMY)
 /** True when the panel is a column rather than a drawer. */
-export const useWide = () => useSyncExternalStore(subscribe, () => matchMedia(WIDE).matches, () => true)
+export const useWide = () => useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches, () => true)
+/** True when the panel has room to stay beside the page with no task open. */
+export const useRoomy = () => useSyncExternalStore(watchRoomy, () => matchMedia(ROOMY).matches, () => true)
 
 // Whether the last input was the keyboard: the panel doesn't animate for keys (they're used all day).
 let keyboard = false
@@ -135,7 +140,20 @@ const card = {
   out: ({ instant }: How) => ({ opacity: 0, transition: { duration: instant ? 0 : 0.14 } }),
 }
 
-export function DetailPanel({ open, label, onClose, children }: { open: boolean; label: string; onClose: () => void; children: React.ReactNode }) {
+// `resting`: what's in it belongs to the page (no task is open), so it comes and goes with the page, without motion.
+export function DetailPanel({
+  open,
+  resting = false,
+  label,
+  onClose,
+  children,
+}: {
+  open: boolean
+  resting?: boolean
+  label: string
+  onClose: () => void
+  children: React.ReactNode
+}) {
   const wide = useWide()
   const reduce = !!useReducedMotion()
   useFoldSidebar(open && wide)
@@ -150,12 +168,12 @@ export function DetailPanel({ open, label, onClose, children }: { open: boolean;
       </Layer>
     )
 
-  const how: How = { instant: usedKeyboard(), reduce }
+  const how: How = { instant: resting || usedKeyboard(), reduce }
   return (
     <AnimatePresence initial={false} custom={how}>
       {open && (
         // overflow-clip, not hidden: hidden would stop the panel sticking.
-        <motion.div key="panel" custom={how} variants={column} initial="from" animate="in" exit="out" className="flex shrink-0 overflow-clip">
+        <motion.div key="panel" custom={how} variants={column} initial="from" animate="in" exit="out" className={cn("flex shrink-0 overflow-clip", resting && "max-xl:hidden")}>
           <motion.aside
             data-slot="detail-panel"
             aria-label={label}

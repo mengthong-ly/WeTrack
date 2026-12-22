@@ -2,9 +2,11 @@
 // Old flat links (/tasks/<id>, /feedback/<id>) redirect here, so emails, Slack posts and notifications keep working.
 
 export const CREATE_PROJECT_HREF = "/create"
-export const projectHref = (projectId: string) => `/projects/${projectId}`
 export const editProjectHref = (projectId: string) => `/projects/${projectId}/edit`
 export const tasksHref = (projectId: string, query?: string) => `/projects/${projectId}/tasks${query ? `?${query}` : ""}`
+// A project opens on its tasks; /projects/<id> alone redirects there.
+export const projectHref = (projectId: string) => tasksHref(projectId)
+export const highlightsHref = (projectId: string) => `/projects/${projectId}/highlights`
 export const taskHref = (projectId: string, taskId: string) => `/projects/${projectId}/tasks/${taskId}`
 // The New task page in `projectId`, with any other preset fields (priority, status, assigneeId) in the query.
 export function newTaskHref(projectId: string, preset: Record<string, string | undefined> = {}) {

@@ -1,6 +1,6 @@
 import "server-only"
 
-import { type AnyColumn, and, asc, countDistinct, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm"
+import { type AnyColumn, and, asc, count, countDistinct, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { cache } from "react"
 
@@ -20,6 +20,7 @@ import {
   postComment,
   project,
   projectLink,
+  projectMember,
   shareLink,
   task,
   taskAssignee,
@@ -31,6 +32,7 @@ import type { FeedbackItem } from "@/components/feedback"
 import { plainText } from "@/lib/markdown"
 import { INBOX_PAGE, notificationHref, notificationVerb } from "@/lib/notifications"
 import { canJoin, formatSlot, joinUrl, type Viewer } from "@/lib/meetings"
+import type { ProjectLite } from "@/lib/options"
 import type { FeedbackWho, MeetingParams, SortDir } from "@/lib/paging"
 import type { TaskParams } from "@/lib/task-views"
 import { ago, dateTime } from "@/lib/time"
@@ -40,9 +42,18 @@ import { ago, dateTime } from "@/lib/time"
 export const listProjects = cache(async (orgId: string) =>
   db.query.project.findMany({
     where: and(eq(project.organizationId, orgId), eq(project.archived, false)),
+    with: { members: { columns: { userId: true } } },
     orderBy: asc(project.name),
   })
 )
+
+// The client shape: what pickers need, with who can be assigned there.
+export const toProjectLite = (p: Awaited<ReturnType<typeof listProjects>>[number]): ProjectLite => ({
+  id: p.id,
+  name: p.name,
+  color: p.color,
+  memberIds: p.members.map((m) => m.userId),
+})
 
 // One project in this workspace (archived ones too, so their links still open), or undefined. Cached per request:
 // the project layout, its switcher and the page all ask.
@@ -94,6 +105,12 @@ export async function listPosts(orgId: string, projectId: string) {
   return posts.map((p) => ({ ...p, comments: comments.filter((c) => c.postId === p.id) }))
 }
 
+// The ids of the people invited into a project (archived ones too).
+export async function projectMemberIds(projectId: string) {
+  const rows = await db.select({ id: projectMember.userId }).from(projectMember).where(eq(projectMember.projectId, projectId))
+  return rows.map((r) => r.id)
+}
+
 export const listMembers = cache(async (orgId: string) =>
   db
     .select({ id: user.id, name: user.name, email: user.email, image: user.image, role: member.role })
@@ -102,6 +119,23 @@ export const listMembers = cache(async (orgId: string) =>
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(user.name))
 )
+
+// Who is in a project, each with how many of its tasks they have. Counts what the Tasks list shows for that person:
+// every status, not sub-tasks. Cached per request: the right panel and the page both ask.
+export const projectTeam = cache(async (orgId: string, projectId: string) => {
+  const [team, inProject, counts] = await Promise.all([
+    listMembers(orgId),
+    projectMemberIds(projectId),
+    db
+      .select({ id: taskAssignee.userId, tasks: count() })
+      .from(taskAssignee)
+      .innerJoin(task, eq(task.id, taskAssignee.taskId))
+      .where(and(eq(task.organizationId, orgId), eq(task.projectId, projectId), isNull(task.parentId)))
+      .groupBy(taskAssignee.userId),
+  ])
+  const tasks = new Map(counts.map((c) => [c.id, c.tasks]))
+  return team.filter((m) => inProject.includes(m.id)).map((m) => ({ ...m, tasks: tasks.get(m.id) ?? 0 }))
+})
 
 // Archived projects (and their tasks) leave every list until they're restored.
 export function listArchivedProjects(orgId: string) {
@@ -604,6 +638,16 @@ export function bannerMeetings(rows: MeetingRow[], viewer: Viewer) {
 
 type Me = { orgId: string; role: string; user: { id: string } }
 
+// The tasks feedback can name: this project's 100 most recently touched, plus the one a link names.
+// ponytail: add a searchable picker if 100 isn't enough.
+export async function feedbackTasks(orgId: string, projectId: string, linked?: string) {
+  const tasks = (await listTasks(orgId)).filter((t) => t.projectId === projectId)
+  return tasks
+    .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+    .filter((t, i) => i < 100 || t.id === linked)
+    .map((t) => ({ id: t.id, title: t.title, color: t.project.color, assigneeId: t.assignee?.id ?? null }))
+}
+
 // What's left to fix on each Feedback tab. Cached per request: the page reads it to pick its first tab.
 export const openFeedback = cache(async (orgId: string, userId: string, projectId: string) => {
   const [open] = await db
@@ -624,8 +668,7 @@ export async function feedbackPage(
   who: FeedbackWho,
   fixed: boolean,
   offset: number,
-  limit: number,
-  sort: { sort: "task" | "for" | "from" | "given" | null; dir: SortDir } = { sort: null, dir: "asc" }
+  limit: number
 ) {
   const where = and(
     eq(feedback.organizationId, me.orgId),
@@ -637,20 +680,7 @@ export async function feedbackPage(
     db.query.feedback.findMany({
       where,
       with: FEEDBACK_WITH,
-      orderBy: sort.sort
-        ? [
-            by(
-              {
-                task: sql`(select lower(t.title) from task t where t.id = ${feedback.taskId})`,
-                for: sql`(select lower(u.name) from "user" u where u.id = ${feedback.recipientId})`,
-                from: sql`(select lower(u.name) from "user" u where u.id = ${feedback.authorId})`,
-                given: feedback.createdAt,
-              }[sort.sort],
-              sort.dir
-            ),
-            desc(feedback.id),
-          ]
-        : [desc(feedback.createdAt), desc(feedback.id)],
+      orderBy: [desc(feedback.createdAt), desc(feedback.id)],
       offset,
       limit,
     }),

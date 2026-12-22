@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { deleteTask, loadSubtasks, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
+import { StatusIcon } from "@/components/bits"
 import { Spinner } from "@/components/coss/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { SortHead } from "@/components/data-table"
@@ -25,7 +26,7 @@ const STATUS_OPTIONS = TASK_STATUSES.map((s) => ({
   value: s,
   label: (
     <span className={cn("flex min-w-0 items-center gap-2", STATUS[s].className)}>
-      <span className="size-2 shrink-0 rounded-full bg-current" />
+      <StatusIcon status={s} />
       <span className="truncate">{STATUS[s].label}</span>
     </span>
   ),
@@ -56,12 +57,15 @@ const trunk = (level: number) => BASE + (level - 1) * INDENT + INDENT / 2
 export function TaskTable({
   tasks,
   members,
+  inProject,
   sort,
   selectedId,
   compact = false,
 }: {
   tasks: BrowserTask[]
   members: MemberLite[]
+  /** Who tasks here can go to. */
+  inProject: string[]
   sort: Sort<TaskSort>
   /** The task open in the panel. */
   selectedId?: string | null
@@ -69,7 +73,7 @@ export function TaskTable({
   compact?: boolean
 }) {
   return (
-    <Table className={cn("table-fixed", compact ? "[&_.extra]:hidden @max-xl:[&_.status]:hidden @max-md:[&_.count]:hidden" : "min-w-3xl")}>
+    <Table className={cn("table-fixed", compact ? "@max-4xl:[&_.extra]:hidden @max-xl:[&_.status]:hidden @max-md:[&_.count]:hidden" : "min-w-4xl")}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <SortHead column="title" label="Task" sort={sort} className="ps-5" />
@@ -84,7 +88,7 @@ export function TaskTable({
       </TableHeader>
       <TableBody>
         {tasks.map((t) => (
-          <Row key={t.id} task={t} members={members} selectedId={selectedId} />
+          <Row key={t.id} task={t} members={members} inProject={inProject} selectedId={selectedId} />
         ))}
       </TableBody>
     </Table>
@@ -94,6 +98,7 @@ export function TaskTable({
 function Row({
   task,
   members,
+  inProject,
   depth = 0,
   guides = [],
   last = false,
@@ -104,6 +109,7 @@ function Row({
   selectedId?: string | null
   task: BrowserTask
   members: MemberLite[]
+  inProject: string[]
   depth?: number
   guides?: boolean[]
   last?: boolean
@@ -193,7 +199,7 @@ function Row({
 
   return (
     <>
-      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
+      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group", t.id === selectedId && "task-selected", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
         <TableCell className="h-12" style={{ paddingLeft: BASE + depth * INDENT }}>
           {guides.map((more, i) => more && <span key={i} aria-hidden className="absolute inset-y-0 w-px bg-border" style={{ left: trunk(i + 1) }} />)}
           {depth > 0 && (
@@ -219,6 +225,7 @@ function Row({
             {/* The title's link covers the row; the selects sit above it (z-10). */}
             <Link
               href={taskHref(t.projectId, t.id)}
+              aria-current={t.id === selectedId || undefined}
               className={cn(
                 "truncate outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset",
                 done && "text-muted-foreground line-through decoration-foreground/30"
@@ -258,6 +265,7 @@ function Row({
           <AssigneePicker
             aria-label={`Assignees of “${t.title}”`}
             members={members}
+            inProject={inProject}
             value={t.assignees.map((a) => a.id)}
             onChange={(assigneeIds) => save({ assigneeIds })}
           />
@@ -292,6 +300,7 @@ function Row({
             key={k.id}
             task={k}
             members={members}
+            inProject={inProject}
             depth={depth + 1}
             selectedId={selectedId}
             guides={depth > 0 ? [...guides, !last] : guides}

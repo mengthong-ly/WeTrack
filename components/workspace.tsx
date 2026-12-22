@@ -25,9 +25,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { toast } from "sonner"
 
 import { archiveProject, restoreProject, setProjectLogo, updateProject, updateTask } from "@/app/actions"
-import { HealthBadge, ProjectDot, UserAvatar } from "@/components/bits"
+import { HealthBadge, ProgressCircle, ProjectDot, StatusIcon, UserAvatar } from "@/components/bits"
 import { NEW_TASK_EVENT, type NewTaskPreset } from "@/components/command-menu"
-import { CountUp, ProgressBar } from "@/components/motion-bits"
 import { NewProject } from "@/components/new-project"
 import { PillTabs } from "@/components/pill-tabs"
 import { ProjectScene, type SceneMove, type ScenePick } from "@/components/project-scene"
@@ -436,7 +435,7 @@ function Outline({
               {STATUS_ORDER.map((st) => (
                 <li key={st}>
                   <button type="button" onClick={() => onReach({ kind: "status", id: st })} className={row}>
-                    <span className={cn("size-2 shrink-0 rounded-full bg-current", STATUS[st].className)} aria-hidden />
+                    <StatusIcon status={st} />
                     <span className="min-w-0 flex-1 truncate">{STATUS[st].label}</span>
                     <span className="tabular w-6 text-right text-xs text-muted-foreground">{scene.counts[st]}</span>
                   </button>
@@ -536,7 +535,7 @@ function Legend() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className={cn(pill, "self-start bg-foreground text-background")}
+          className={cn(pill, "self-start bg-primary text-primary-foreground")}
         >
           Got it
         </button>
@@ -547,7 +546,7 @@ function Legend() {
 
 function NewTaskButton({ onClick, children = "New task" }: { onClick: () => void; children?: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={cn(pill, "self-start bg-foreground text-background")}>
+    <button type="button" onClick={onClick} className={cn(pill, "self-start bg-primary text-primary-foreground")}>
       <PlusIcon className="size-4" />
       {children}
     </button>
@@ -593,7 +592,7 @@ function WorkspacePanel({
         <div className="flex flex-wrap gap-2">
           <NewTaskButton onClick={onNewTask} />
           <NewProject variant="button" />
-          <Link href="/projects" className={cn(pill, "bg-muted hover:bg-foreground hover:text-background")}>
+          <Link href="/projects" className={cn(pill, "bg-muted hover:bg-primary hover:text-primary-foreground")}>
             All projects
           </Link>
         </div>
@@ -638,7 +637,7 @@ function ArchivedProjects({ archived }: { archived: Archived }) {
                       else toast.success(`${p.name} restored`)
                     })
                   }
-                  className={cn(pill, "h-8 bg-card px-3 text-xs hover:bg-foreground hover:text-background")}
+                  className={cn(pill, "h-8 bg-card px-3 text-xs hover:bg-primary hover:text-primary-foreground")}
                 >
                   <ArchiveRestoreIcon className="size-3.5" />
                   Restore
@@ -726,10 +725,7 @@ function ProjectPanel({
       />
       <LayerBody className="flex flex-col gap-6">
         <div>
-          <span className="text-5xl font-light tracking-tight">
-            <CountUp value={project.progress} suffix="%" />
-          </span>
-          <ProgressBar value={project.progress} className="mt-3" />
+          <ProgressCircle value={project.progress} className="size-14" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <NewTaskButton onClick={onNewTask} />
@@ -739,7 +735,7 @@ function ProjectPanel({
             uploading={uploading}
             onLogo={saveLogo}
             trigger={
-              <button type="button" className={cn(pill, "bg-muted hover:bg-foreground hover:text-background")}>
+              <button type="button" className={cn(pill, "bg-muted hover:bg-primary hover:text-primary-foreground")}>
                 <PencilIcon className="size-4" />
                 Edit
               </button>
@@ -908,7 +904,7 @@ function EditProject({
               {error}
             </p>
           )}
-          <button type="submit" disabled={pending} className={cn(pill, "self-start bg-foreground px-5 text-background disabled:opacity-60")}>
+          <button type="submit" disabled={pending} className={cn(pill, "self-start bg-primary px-5 text-primary-foreground disabled:opacity-60")}>
             {pending ? "Saving" : "Save"}
           </button>
         </form>
@@ -937,7 +933,7 @@ function ProjectLogo({
           <label
             className={cn(
               pill,
-              "cursor-pointer bg-foreground text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              "cursor-pointer bg-primary text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
               uploading && "pointer-events-none opacity-60"
             )}
           >

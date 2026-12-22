@@ -5,7 +5,7 @@ import type { TaskDetailData } from "@/components/task-detail"
 import { TASK_PRIORITIES, TASK_STATUSES } from "@/lib/db/enums"
 import type { MemberLite, ProjectLite } from "@/lib/options"
 import { blankTask } from "@/lib/panel"
-import { getProject, getTask, listMembers, listProjects, meetingItems, taskComments, taskMeetings, taskTree } from "@/lib/queries"
+import { getProject, getTask, listMembers, listProjects, meetingItems, taskComments, taskMeetings, taskTree, toProjectLite } from "@/lib/queries"
 import { daysLeft, health, releaseStage, todayISO } from "@/lib/schedule"
 import type { requireMember } from "@/lib/session"
 import { placeInTree } from "@/lib/task-tree"
@@ -60,7 +60,7 @@ export async function loadTaskDetail(me: Me, id: string) {
   }
   return {
     task: data,
-    projects: projects.map(({ id, name, color }) => ({ id, name, color })),
+    projects: projects.map(toProjectLite),
     members: members.map(({ id, name, image }) => ({ id, name, image })),
     // Every row is this task's, so drop the task line.
     meetings: meetingItems(meetings, members, { userId: me.user.id, email: me.user.email, role: me.role }).map((m) => ({ ...m, task: null })),
@@ -79,7 +79,7 @@ export async function loadNewTask(me: Me, projectId: string, searchParams: PageP
   if (!project) notFound()
   const one = (k: string) => (typeof query[k] === "string" ? query[k] : undefined)
   const has = (list: readonly string[], v?: string) => (v && list.includes(v) ? v : undefined)
-  const projectLite: ProjectLite[] = projects.map(({ id, name, color }) => ({ id, name, color }))
+  const projectLite: ProjectLite[] = projects.map(toProjectLite)
   const memberLite: MemberLite[] = members.map(({ id, name, image }) => ({ id, name, image }))
   const preset: NewTaskPreset = {
     projectId: project.id,
@@ -87,7 +87,7 @@ export async function loadNewTask(me: Me, projectId: string, searchParams: PageP
     priority: has(TASK_PRIORITIES, one("priority")) as NewTaskPreset["priority"],
     status: has(TASK_STATUSES, one("status")) as NewTaskPreset["status"],
   }
-  const task = blankTask(preset, me.user.id)
+  const task = blankTask(preset, me.user.id, projectLite)
   // A new preset is a new form, so the fields reset to it.
   return { key: JSON.stringify(preset), task, projects: projectLite, members: memberLite, meetings: [], draft: { meId: me.user.id } }
 }

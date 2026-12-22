@@ -85,7 +85,7 @@ export function Inbox({ initial, side }: { initial: InboxPage; side: "top" | "ri
       >
         <BellIcon animateOnHover className="size-4" />
         {count > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-foreground px-1 text-[11px] font-medium text-background tabular ring-2 ring-background">
+          <span className="absolute -top-1.5 -right-1.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 text-[11px] font-medium text-primary-foreground tabular ring-2 ring-background">
             {count > 9 ? "9+" : count}
           </span>
         )}
@@ -125,7 +125,7 @@ export function Inbox({ initial, side }: { initial: InboxPage; side: "top" | "ri
                     <span className="text-xs text-muted-foreground">{n.ago}</span>
                   </span>
                   {n.unread && fresh && (
-                    <span className="mt-2 size-2 shrink-0 rounded-full bg-foreground">
+                    <span className="mt-2 size-2 shrink-0 rounded-full bg-primary">
                       <span className="sr-only">New</span>
                     </span>
                   )}
@@ -228,7 +228,7 @@ function PushToggle() {
           disabled={busy}
           className={cn(
             "flex h-9 items-center gap-1.5 rounded-full px-4 transition-[background-color,scale] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95 disabled:opacity-70",
-            state === "on" ? "bg-card hover:bg-background" : "bg-foreground text-background"
+            state === "on" ? "bg-card hover:bg-background" : "bg-primary text-primary-foreground"
           )}
         >
           {busy && <Spinner className="size-3.5" />}

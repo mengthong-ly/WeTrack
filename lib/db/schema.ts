@@ -50,6 +50,22 @@ export const project = pgTable(
   (t) => [index("project_org_idx").on(t.organizationId)]
 )
 
+// Who works on a project: only they can be assigned its tasks. It isn't a permission: everyone in the workspace still
+// sees every project.
+export const projectMember = pgTable(
+  "project_member",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("project_member_user_idx").on(t.userId)]
+)
+
 // One row per version; covers both environments so release dates live in one place.
 export const release = pgTable(
   "release",
@@ -372,7 +388,7 @@ export const attachment = pgTable(
   (t) => [index("attachment_org_idx").on(t.organizationId)]
 )
 
-// A post on a project's Overview feed: a note, optionally with images (attachment ids, in order).
+// A post on a project's Highlights: a note, optionally with images (attachment ids, in order).
 export const post = pgTable(
   "post",
   {
@@ -444,6 +460,12 @@ export const pushSubscription = pgTable(
 export const projectRelations = relations(project, ({ many }) => ({
   tasks: many(task),
   releases: many(release),
+  members: many(projectMember),
+}))
+
+export const projectMemberRelations = relations(projectMember, ({ one }) => ({
+  project: one(project, { fields: [projectMember.projectId], references: [project.id] }),
+  user: one(user, { fields: [projectMember.userId], references: [user.id] }),
 }))
 
 export const releaseRelations = relations(release, ({ one, many }) => ({

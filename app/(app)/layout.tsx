@@ -6,7 +6,7 @@ import { PushHost } from "@/components/inbox"
 import { NewMeetingDialog } from "@/components/new-meeting-dialog"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { hasCalendar } from "@/lib/google"
-import { listMembers, listProjects, taskIndex } from "@/lib/queries"
+import { listMembers, listProjects, taskIndex, toProjectLite } from "@/lib/queries"
 import { requireMember } from "@/lib/session"
 import { hasSlack } from "@/lib/slack"
 
@@ -41,7 +41,7 @@ async function Search() {
   return (
     <CommandMenu
       tasks={tasks}
-      projects={projects.map(({ id, name, color }) => ({ id, name, color }))}
+      projects={projects.map(toProjectLite)}
       members={members.map(({ id, name, image }) => ({ id, name, image }))}
       meId={me.user.id}
     />
