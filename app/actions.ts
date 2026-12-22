@@ -1,6 +1,6 @@
 "use server"
 
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -8,11 +8,12 @@ import { z } from "zod"
 
 import { inAgent } from "@/lib/agent"
 import { AGENT_KEY_DAYS, AGENT_KEY_LIMIT, hashAgentKey, newAgentKey } from "@/lib/agent-key"
-import { auth } from "@/lib/auth"
+import { auth, passkeyName } from "@/lib/auth"
 import { db } from "@/lib/db"
 import {
   activity,
   agentKey,
+  passkey,
   attachment,
   clientUpdate,
   comment,
@@ -30,6 +31,7 @@ import {
   post,
   postComment,
   pushSubscription,
+  session as authSession,
   shareLink,
   task,
   taskAssignee,
@@ -56,7 +58,7 @@ import { assigneesAfterMove } from "@/lib/project-people"
 import { PROJECT_ICONS } from "@/lib/project-icon"
 import { groupTaskIds, listSubtasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
-import { getSession, requireMember } from "@/lib/session"
+import { getSession, requireLiveSession, requireMember } from "@/lib/session"
 import { parseHex } from "@/lib/task-labels"
 import { moveBetween } from "@/lib/task-order"
 import { taskFields, taskPatch } from "@/lib/task-schema"
@@ -916,6 +918,7 @@ export async function revokeShareLink(): Promise<Result> {
 // plain key is returned once here and never again (and never logged).
 export async function createAgentKey(name: string): Promise<Result & { key?: string }> {
   const me = await requireMember()
+  await requireLiveSession()
   const parsed = z.string().trim().min(1).max(60).safeParse(name)
   if (!parsed.success) return { error: "Name the key, up to 60 characters." }
   const mine = and(eq(agentKey.organizationId, me.orgId), eq(agentKey.userId, me.user.id))
@@ -949,6 +952,31 @@ export async function revokeAgentKey(id: string): Promise<Result> {
     .returning({ name: agentKey.name })
   if (!row) return { error: "Key not found." }
   await audit(me, "agent_key.revoke", { targetId: id, label: row.name })
+  refresh()
+  return {}
+}
+
+// A passkey you no longer trust (a lost phone): it stops signing you in, every other device you're signed in on
+// is signed out and stops getting push notifications (they show task titles), in case one of them is the lost
+// one. This browser stays signed in and keeps its push (`keepEndpoint`, its own subscription). One transaction:
+// the passkey never goes while the other sessions stay, so a failure can be retried.
+export async function removePasskey(id: string, keepEndpoint?: string): Promise<Result> {
+  const me = await requireMember()
+  const live = await requireLiveSession()
+  const row = await db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(passkey)
+      .where(and(eq(passkey.id, id), eq(passkey.userId, me.user.id)))
+      .returning({ name: passkey.name, aaguid: passkey.aaguid })
+    if (!gone) return null
+    await tx.delete(authSession).where(and(eq(authSession.userId, me.user.id), ne(authSession.token, live.session.token)))
+    await tx
+      .delete(pushSubscription)
+      .where(and(eq(pushSubscription.userId, me.user.id), keepEndpoint ? ne(pushSubscription.endpoint, keepEndpoint) : undefined))
+    return gone
+  })
+  if (!row) return { error: "Passkey not found." }
+  await audit(me, "passkey.remove", { targetId: id, label: passkeyName(row) })
   refresh()
   return {}
 }

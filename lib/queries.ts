@@ -10,6 +10,7 @@ import { TASK_STATUSES, type TaskStatus } from "@/lib/db/enums"
 import {
   activity,
   agentKey,
+  passkey,
   clientUpdate,
   comment,
   feedback,
@@ -854,4 +855,13 @@ export async function inbox(userId: string, before?: Date): Promise<InboxPage> {
     unread: !r.readAt,
   }))
   return { items, unread, hasMore: rows.length > INBOX_PAGE }
+}
+
+// Your passkeys (Team page), newest first.
+export function listPasskeys(userId: string) {
+  return db
+    .select({ id: passkey.id, name: passkey.name, aaguid: passkey.aaguid, backedUp: passkey.backedUp, createdAt: passkey.createdAt })
+    .from(passkey)
+    .where(eq(passkey.userId, userId))
+    .orderBy(desc(passkey.createdAt))
 }

@@ -1,6 +1,6 @@
-import { passkey } from "@better-auth/passkey"
+import { getAuthenticatorName, passkey } from "@better-auth/passkey"
 import { betterAuth } from "better-auth"
-import { APIError } from "better-auth/api"
+import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { nextCookies } from "better-auth/next-js"
 import { emailOTP, organization } from "better-auth/plugins"
@@ -35,6 +35,14 @@ export const auth = betterAuth({
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   // Home shows when you last signed in: keep this sign-in and the one before it.
+  // Adding a passkey checks the session against the database, not the 5-minute cookie copy: a device signed out
+  // elsewhere (a passkey removed as lost) must not use its last minutes to register a new way back in.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/passkey/generate-register-options" && ctx.path !== "/passkey/verify-registration") return
+      if (!(await getAuthoritativeSessionFromCtx(ctx))) throw new APIError("UNAUTHORIZED", { message: "Sign in again to add a passkey." })
+    }),
+  },
   databaseHooks: {
     session: {
       create: {
@@ -93,3 +101,7 @@ export const auth = betterAuth({
     nextCookies(),
   ],
 })
+
+// What a passkey is called in WeTrack: the plugin stores no name, so the authenticator's model id (AAGUID) says
+// which password manager holds it ("iCloud Keychain").
+export const passkeyName = (p: { name: string | null; aaguid: string | null }) => p.name || getAuthenticatorName(p.aaguid) || "Passkey"
