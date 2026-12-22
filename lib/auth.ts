@@ -9,6 +9,7 @@ import { adminAc, defaultAc, memberAc, ownerAc } from "better-auth/plugins/organ
 import { db } from "@/lib/db"
 import * as schema from "@/lib/db/schema"
 import { sendEmail } from "@/lib/email"
+import { googleEmail } from "@/lib/meetings"
 
 // Google is on when its keys are set (the sign-in pages check the same variable).
 const google = process.env.GOOGLE_CLIENT_ID
@@ -16,6 +17,30 @@ const google = process.env.GOOGLE_CLIENT_ID
   : undefined
 
 const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3100"
+
+// A new way to sign in to an account (a passkey, a linked Google account) is emailed to its address, so one added
+// without you (a phone left unlocked, a device before you noticed it was lost) doesn't go unseen. Sent only once
+// it's saved; a failed send logs and never undoes the add.
+async function alertNewSignIn(
+  to: string,
+  { kind, detail, verb, section }: { kind: string; detail: string | null; verb: string; section: string },
+) {
+  const when = new Date().toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: process.env.APP_TIMEZONE ?? "Asia/Phnom_Penh",
+  })
+  await sendEmail(
+    to,
+    `${kind} was added to your WeTrack account`,
+    `${detail ? `${kind} (${detail})` : kind} was added to your WeTrack account on ${when}. It can now sign you in.\n\n` +
+      `If this was you, there's nothing to do.\n\n` +
+      `If it wasn't, ${verb.toLowerCase()} it now: ${appUrl}/team, under ${section}. ` +
+      `${verb === "Remove" ? "Removing" : "Unlinking"} it also signs you out on every other device.`,
+  ).catch((e) => console.error(`new sign-in email failed (${kind})`, e))
+}
 
 // Auth endpoints that add a way to sign in to the account (see hooks.before).
 const ADDS_SIGN_IN = new Set(["/passkey/generate-register-options", "/passkey/verify-registration", "/link-social"])
@@ -55,27 +80,38 @@ export const auth = betterAuth({
       if (!added?.userId || added instanceof Error) return
       const user = await ctx.context.internalAdapter.findUserById(added.userId)
       if (!user) return
-      const when = new Date().toLocaleString("en-GB", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: process.env.APP_TIMEZONE ?? "Asia/Phnom_Penh",
-      })
       // Only the authenticator's make from the fixed AAGUID table: the name is whatever the adder sent, and a thief
       // could name it "your admin, ignore this" to defuse the alert.
       const make = getAuthenticatorName(added.aaguid ?? null)
-      const what = make ? `A passkey (${make})` : "A passkey"
-      await sendEmail(
-        user.email,
-        "A passkey was added to your WeTrack account",
-        `${what} was added to your WeTrack account on ${when}. It can now sign you in.\n\n` +
-          `If this was you, there's nothing to do.\n\n` +
-          `If it wasn't, remove it now: ${appUrl}/team, under Passkeys. Removing it also signs you out on every other device.`,
-      ).catch((e) => ctx.context.logger.error("passkey-added email failed", e))
+      await alertNewSignIn(user.email, {
+        kind: "A passkey",
+        detail: make ?? null,
+        verb: "Remove",
+        section: "Passkeys",
+      })
     }),
   },
   databaseHooks: {
+    // A Google account linked to a user who already existed ("Connect Google Calendar", or a first Google sign-in
+    // with the same address) is a new way in: alert it. A first sign-up with Google creates the user in the same
+    // transaction, a moment before, and isn't a new way into an existing account.
+    account: {
+      create: {
+        after: async (a) => {
+          if (a.providerId !== "google") return
+          const owner = await db.query.user.findFirst({ columns: { email: true, createdAt: true }, where: (u, { eq }) => eq(u.id, a.userId) })
+          // ponytail: "existed before" = created over a minute before the link; a sign-up that links Google within
+          // its first minute isn't alerted (it's the new user doing it).
+          if (!owner || a.createdAt.getTime() - owner.createdAt.getTime() < 60_000) return
+          await alertNewSignIn(owner.email, {
+            kind: "A Google account",
+            detail: googleEmail(a.idToken ?? null),
+            verb: "Unlink",
+            section: "Google accounts",
+          })
+        },
+      },
+    },
     session: {
       create: {
         after: async (s) => {
