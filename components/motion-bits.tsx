@@ -3,6 +3,8 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react"
 import { useEffect } from "react"
 
+import { cn } from "@/lib/utils"
+
 export const spring = { type: "spring", stiffness: 380, damping: 32 } as const
 
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
@@ -16,7 +18,9 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
   return <motion.span className="tabular">{text}</motion.span>
 }
 
-// Fade-and-rise for page sections, staggered by index.
+// Fade-and-rise for page sections, staggered by index. CSS, not Motion: Motion would leave the server's HTML invisible
+// until the page's JavaScript has loaded and run, which on a phone is seconds. The first section only rises, so what you
+// came for is readable at first paint; the ones after it fade too.
 export function Reveal({
   children,
   index = 0,
@@ -27,13 +31,11 @@ export function Reveal({
   className?: string
 }) {
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: index * 0.06, ease: [0.16, 1, 0.3, 1] }}
+    <div
+      className={cn("animate-in slide-in-from-bottom-3 fill-mode-backwards duration-500 ease-out-expo motion-reduce:slide-in-from-bottom-0", index > 0 && "fade-in-0", className)}
+      style={index ? { animationDelay: `${index * 60}ms` } : undefined}
     >
       {children}
-    </motion.div>
+    </div>
   )
 }

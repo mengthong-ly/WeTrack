@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { groupByDate, paramsKey, readParams } from "./task-views.ts"
+import { groupByDate, groupByStatus, paramsKey, readParams } from "./task-views.ts"
 
 const read = (q: string) => readParams(new URLSearchParams(q), "me")
 
@@ -61,4 +61,18 @@ test("groupByDate: overdue, each day soonest first, no deadline, done earlier", 
       ["Completed earlier", ["done-late", "old-done"]],
     ]
   )
+})
+
+test("groupByStatus: keeps the server's order, of groups and inside them, and skips empty statuses", () => {
+  const t = (id: string, status: "in_progress" | "not_started" | "completed") => ({ id, status })
+  const groups = groupByStatus([t("b", "in_progress"), t("a", "in_progress"), t("c", "not_started"), t("d", "completed")])
+  assert.deepEqual(
+    groups.map((g) => [g.status, g.tasks.map((x) => x.id)]),
+    [
+      ["in_progress", ["b", "a"]],
+      ["not_started", ["c"]],
+      ["completed", ["d"]],
+    ]
+  )
+  assert.deepEqual(groupByStatus([]), [])
 })

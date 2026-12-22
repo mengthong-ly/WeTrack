@@ -45,7 +45,7 @@ function DocCard({ task, index, selected }: { task: GridTask; index: number; sel
         aria-current={selected || undefined}
         className={cn(
           "group flex h-80 flex-col rounded-tile bg-card p-5 shadow-sm ring-1 ring-foreground/5 outline-none transition-[box-shadow,scale] hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-99",
-          selected && "task-selected ring-primary"
+          selected && "task-selected ring-selected-foreground/30"
         )}
       >
         <h3 className={cn("line-clamp-2 text-lg leading-snug", done && "text-muted-foreground line-through decoration-foreground/30")}>

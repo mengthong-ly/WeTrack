@@ -22,7 +22,7 @@ import { ProjectPeople } from "@/components/project-people"
 import { TaskList } from "@/components/task-card"
 import { type GridTask, TaskGrid } from "@/components/task-grid"
 import { TaskPriorityTable } from "@/components/task-priority-table"
-import { TaskTable } from "@/components/task-table"
+import { type StatusCounts, TaskTable } from "@/components/task-table"
 import { TaskViewMenu } from "@/components/task-view-menu"
 import type { MemberLite } from "@/lib/options"
 import { taskIdFromHref } from "@/lib/panel"
@@ -61,7 +61,7 @@ export function TaskBrowser({
   meId,
   today,
 }: {
-  initial: ListPage<BrowserTask> // the page the server rendered for the URL
+  initial: ListPage<BrowserTask> & { counts: StatusCounts } // the page the server rendered for the URL
   projectId: string
   /** The whole team, for names; `inProject` are the ones invited here. */
   members: MemberLite[]
@@ -78,7 +78,7 @@ export function TaskBrowser({
   const compact = roomy || (wide && !!(taskId || search.get("new")))
   const params = { ...readParams(search, meId), projectId }
   const { view, status, person, label, page } = params
-  const { rows, total, pending } = useServerList(initial, paramsKey(params), "/api/tasks")
+  const { rows, counts, total, pending } = useServerList(initial, paramsKey(params), "/api/tasks")
   useClampPage(page, total, rows.length, pending)
 
   // Rewrite old ?view=mine style links before the first change, so they don't linger in the URL.
@@ -123,7 +123,7 @@ export function TaskBrowser({
         icon={<ClipboardListIcon />}
         title="Tasks"
         count={total}
-        description="Everything in this project, overdue first, then by deadline."
+        description={view === "table" ? "Everything in this project by status, overdue first, then by deadline." : "Everything in this project, overdue first, then by deadline."}
         actions={
           <>
             <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
@@ -187,11 +187,11 @@ export function TaskBrowser({
       >
       {view === "table" || rows.length === 0 ? (
         <DataFrame id={FRAME} title={FRAME_TITLE[status]} total={total} pending={pending} footer={total > 0 && pagination}>
-          {rows.length ? <TaskTable tasks={rows} members={members} inProject={inProject} sort={params} selectedId={taskId} compact={compact} /> : empty}
+          {rows.length ? <TaskTable tasks={rows} counts={counts} searching={!!params.q} members={members} inProject={inProject} sort={params} selectedId={taskId} compact={compact} /> : empty}
         </DataFrame>
       ) : (
         // The other views show the same page of rows their own way, with the same pagination under them.
-        <div id={FRAME} aria-busy={pending} className="flex scroll-mt-20 flex-col gap-4">
+        <div id={FRAME} aria-busy={pending} className="flex scroll-mt-6 flex-col gap-4">
           <div className={cn("transition-opacity duration-200", pending && "opacity-60")}>
             {view === "cards" ? (
               <TaskGrid tasks={rows} empty={null} selectedId={taskId} />

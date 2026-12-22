@@ -6,7 +6,7 @@ import { cache } from "react"
 
 import { CLIENT_KINDS, groupUpdates } from "@/lib/client-update"
 import { db } from "@/lib/db"
-import { TASK_STATUSES } from "@/lib/db/enums"
+import { TASK_STATUSES, type TaskStatus } from "@/lib/db/enums"
 import {
   activity,
   agentKey,
@@ -35,7 +35,7 @@ import { INBOX_PAGE, notificationHref, notificationVerb } from "@/lib/notificati
 import { canJoin, formatSlot, joinUrl, type Viewer } from "@/lib/meetings"
 import type { ProjectLite } from "@/lib/options"
 import type { FeedbackWho, MeetingParams, SortDir } from "@/lib/paging"
-import type { TaskParams } from "@/lib/task-views"
+import { STATUS_GROUPS, type TaskParams } from "@/lib/task-views"
 import { ago, dateTime } from "@/lib/time"
 
 // The (app) layout and its pages both read projects and members: cache() runs each once per request.
@@ -200,7 +200,7 @@ const by = (expr: SQL | AnyColumn, dir: SortDir) => sql`${expr} ${sql.raw(dir)} 
 const contains = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
 // One page of the Tasks page (top-level tasks), filtered and ordered in the database. A ?sort= column orders by it;
-// otherwise the order matches the Date view: overdue, then by deadline, then undated, then work finished before
+// otherwise the order matches the Date view (the table puts status first, for its groups): overdue, then by deadline, then undated, then work finished before
 // today (newest first), and the Completed tab goes by when it was done.
 // ponytail: offset paging, so a task added while you page can repeat (the client drops repeats by id). Keyset
 // paging on (rank, deadline, priority, id) if lists get busy enough for that to matter.
@@ -235,19 +235,32 @@ export async function pageTasks(orgId: string, p: TaskParams, today: string, off
           ? eq(task.status, "completed")
           : undefined
   )
-  const [rows, total] = await Promise.all([
+  const [rows, byStatus] = await Promise.all([
     db.query.task.findMany({
       columns: { description: false },
       extras: (t, { sql }) => ({ body: sql<string | null>`substr(${t.description}, 1, 1200)`.as("body") }),
       where,
       with: taskWith,
-      orderBy: (t, { asc }) =>
-        p.sort
+      orderBy: (t, { asc }) => {
+        const statusRank = (order: readonly TaskStatus[]) =>
+          sql`case ${t.status} ${sql.join(order.map((x, i) => sql`when ${x} then ${i}`), sql` `)} end`
+        const usual =
+          p.status === "done"
+            ? [sql`${t.completedAt} desc nulls last`, asc(t.id)]
+            : [
+                sql`case when ${t.deadline} is null then 2 when ${t.deadline} >= ${today} then 1 when ${t.status} = 'completed' then 3 else 0 end`,
+                sql`case when ${t.deadline} < ${today} and ${t.status} = 'completed' then ${t.deadline} end desc nulls last`,
+                asc(t.deadline),
+                sql`case ${t.priority} when 'urgent' then 0 when 'normal' then 1 else 2 end`,
+                asc(t.id),
+              ]
+        // Sorting by status orders the groups themselves; inside them the usual order holds.
+        if (p.sort === "status") return [by(statusRank(TASK_STATUSES), p.dir), ...usual]
+        const inside = p.sort
           ? [
               by(
                 {
                   title: sql`lower(${t.title})`,
-                  status: sql`case ${t.status} ${sql.join(TASK_STATUSES.map((x, i) => sql`when ${x} then ${i}`), sql` `)} end`,
                   priority: sql`case ${t.priority} when 'urgent' then 0 when 'normal' then 1 else 2 end`,
                   assignee: sql`(select lower(u.name) from "user" u where u.id = ${t.assigneeId})`,
                   deadline: sql`${t.deadline}`,
@@ -256,21 +269,17 @@ export async function pageTasks(orgId: string, p: TaskParams, today: string, off
               ),
               asc(t.id),
             ]
-          : p.status === "done"
-          ? [sql`${t.completedAt} desc nulls last`, asc(t.id)]
-          : [
-              sql`case when ${t.deadline} is null then 2 when ${t.deadline} >= ${today} then 1 when ${t.status} = 'completed' then 3 else 0 end`,
-              sql`case when ${t.deadline} < ${today} and ${t.status} = 'completed' then ${t.deadline} end desc nulls last`,
-              asc(t.deadline),
-              sql`case ${t.priority} when 'urgent' then 0 when 'normal' then 1 else 2 end`,
-              asc(t.id),
-            ],
+          : usual
+        return p.view === "table" ? [statusRank(STATUS_GROUPS), ...inside] : inside
+      },
       offset,
       limit,
     }),
-    db.$count(task, where),
+    db.select({ status: task.status, n: count() }).from(task).where(where).groupBy(task.status),
   ])
-  return { rows, total }
+  // Counted over every page, so a group's heading is right even when its rows run over.
+  const counts: Partial<Record<TaskStatus, number>> = Object.fromEntries(byStatus.map((s) => [s.status, s.n]))
+  return { rows, counts, total: byStatus.reduce((sum, s) => sum + s.n, 0) }
 }
 export type PagedTaskRow = Awaited<ReturnType<typeof pageTasks>>["rows"][number]
 

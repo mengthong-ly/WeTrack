@@ -18,7 +18,8 @@ const googleEnabled = !!process.env.GOOGLE_CLIENT_ID
 // switch. Anything that needs the signed-in user streams into its own boundary.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <SidebarProvider>
+    // As tall as the window and never scrolling: only the contents under the header do (Frame).
+    <SidebarProvider className="h-dvh min-h-0 overflow-hidden has-data-[variant=inset]:bg-sidebar/60">
       {children}
       {/* It reads the path (which project you're in), so it waits for it like any URL data. */}
       <Suspense>

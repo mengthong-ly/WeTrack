@@ -31,7 +31,7 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/pr
     <Reveal className="flex flex-col gap-6">
       <Suspense>
         <TaskBrowser
-          initial={{ key: paramsKey(p), rows: page.rows.map((t) => toBrowserTask(t, today)), total: page.total }}
+          initial={{ key: paramsKey(p), rows: page.rows.map((t) => toBrowserTask(t, today)), counts: page.counts, total: page.total }}
           projectId={projectId}
           members={members.map(({ id, name, image }) => ({ id, name, image }))}
           inProject={inProject}

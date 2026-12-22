@@ -1,4 +1,5 @@
 // Pure helpers behind the Tasks page views: URL params and deadline groups. Dates are "YYYY-MM-DD" strings.
+import type { TaskStatus } from "./db/enums.ts"
 import { readPage, readSort, setSort } from "./paging.ts"
 
 // The table is the default; cards, date and priority show the same page of rows another way. Old ?view=board and
@@ -59,6 +60,25 @@ export function paramsKey(p: TaskParams) {
   setSort(q, p)
   if (p.page > 1) q.set("page", String(p.page))
   return q.toString()
+}
+
+// The table's groups, top to bottom: what's moving, what's stuck, what's next, what's finished.
+export const STATUS_GROUPS = ["in_progress", "review", "blocked", "not_started", "completed"] as const satisfies readonly TaskStatus[]
+
+// The table's rows under their status, in the order the server sent them (it orders by status first, so a group
+// that runs over a page carries on at the top of the next one).
+export function groupByStatus<T extends { status: TaskStatus }>(tasks: T[]) {
+  const groups = new Map<TaskStatus, T[]>()
+  for (const t of tasks) groups.set(t.status, [...(groups.get(t.status) ?? []), t])
+  return [...groups].map(([status, tasks]) => ({ status, tasks }))
+}
+
+// Whether a group shows its rows before anyone has opened or closed it. `only`: no other group is on this page.
+// `searching`: the list is narrowed by a search.
+export function startsOpen(status: TaskStatus, { only, searching }: { only: boolean; searching: boolean }): boolean {
+  // TODO(human): decide when a group starts closed. Until then every group starts open.
+  void [status, only, searching]
+  return true
 }
 
 type Dated = { status: string; deadline: string | null }

@@ -2,6 +2,7 @@ import { Suspense } from "react"
 
 import { AppHeader, ProjectSwitcher, SwitcherSkeleton } from "@/components/app-sidebar"
 import { Inbox } from "@/components/inbox"
+import { ContentScroll } from "@/components/content-scroll"
 import { MeetingBanner } from "@/components/meeting-banner"
 import { TaskPanel } from "@/components/task-panel"
 import { HeaderToolsSkeleton, PanelSkeleton } from "@/components/page-skeleton"
@@ -15,7 +16,7 @@ import { attachmentSrc } from "@/lib/utils"
 
 const googleEnabled = !!process.env.GOOGLE_CLIENT_ID
 
-// The coss.com frame, shared by both modes: `sidebar` beside an inset white panel whose sticky header holds the
+// The coss.com frame, shared by both modes: `sidebar` beside an inset white panel whose header holds the
 // sidebar toggle, the project switcher, search and the bell. `projectId` is the project in task mode, none in
 // project selection mode. The pieces that need the signed-in user stream in on their own.
 export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNode; projectId?: Promise<string>; children: React.ReactNode }) {
@@ -23,12 +24,14 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
     <>
       {sidebar}
       {/* min-w-0: a wide row on a page (the Tasks filters) mustn't stretch the panel past the screen. */}
-      <SidebarInset className="min-w-0 overflow-clip">
+      <SidebarInset className="min-w-0 overflow-clip bg-background/50">
         <AppHeader
           switcher={
-            <Suspense fallback={<SwitcherSkeleton />}>
-              <Switcher projectId={projectId} />
-            </Suspense>
+            projectId && (
+              <Suspense fallback={<SwitcherSkeleton />}>
+                <Switcher projectId={projectId} />
+              </Suspense>
+            )
           }
           tools={
             <Suspense fallback={<HeaderToolsSkeleton />}>
@@ -36,13 +39,19 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
             </Suspense>
           }
         />
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-16">
-          <div className="relative z-10">
-            <Suspense>
-              <Banner />
-            </Suspense>
+        {/* The one part that scrolls; the sidebar, header and right panel stay put. */}
+        <div data-slot="content" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-16">
+            <div className="relative z-10">
+              <Suspense>
+                <Banner />
+              </Suspense>
+            </div>
+            {children}
           </div>
-          {children}
+          <Suspense>
+            <ContentScroll />
+          </Suspense>
         </div>
       </SidebarInset>
       {/* Beside the page card, not inside it: a column of its own when the URL asks for one. */}
@@ -74,17 +83,17 @@ async function TeamName() {
   return (await requireMember()).orgName
 }
 
-async function Switcher({ projectId }: { projectId?: Promise<string> }) {
+async function Switcher({ projectId }: { projectId: Promise<string> }) {
   const me = await requireMember()
   const [list, current] = await Promise.all([listProjects(me.orgId), projectId])
   // An archived project still opens from its link; keep it in the switcher while you're in it.
-  const archived = current && !list.some((p) => p.id === current) ? await getProject(me.orgId, current) : undefined
+  const archived = !list.some((p) => p.id === current) ? await getProject(me.orgId, current) : undefined
   const projects = archived ? [...list, archived] : list
   return (
     <ProjectSwitcher
       team={me.orgName}
       current={current}
-      projects={projects.map(({ id, name, color, logoId }) => ({ id, name, color, logo: logoId && attachmentSrc(logoId) }))}
+      projects={projects.map(({ id, name, color, icon, logoId }) => ({ id, name, color, icon, logo: logoId && attachmentSrc(logoId) }))}
     />
   )
 }

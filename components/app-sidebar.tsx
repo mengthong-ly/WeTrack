@@ -4,7 +4,7 @@ import { ActivityIcon, CheckIcon, ChevronsUpDownIcon, FolderIcon, FolderOpenIcon
 import { motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
 import { useParams, usePathname, useRouter } from "next/navigation"
-import { Fragment, Suspense, useEffect } from "react"
+import { Suspense, useEffect } from "react"
 import { toast } from "sonner"
 
 import { ArchiveIcon } from "@/components/animate-ui/icons/archive"
@@ -21,7 +21,7 @@ import { SearchIcon } from "@/components/animate-ui/icons/search"
 import { SendIcon } from "@/components/animate-ui/icons/send"
 import { SparklesIcon } from "@/components/animate-ui/icons/sparkles"
 import { UsersIcon } from "@/components/animate-ui/icons/users"
-import { ProjectDot } from "@/components/bits"
+import { ProjectIcon } from "@/components/bits"
 import { NEW_TASK_EVENT, SEARCH_EVENT, type NewTaskPreset } from "@/components/command-menu"
 import { openDraft } from "@/components/detail-panel"
 import { Button } from "@/components/coss/button"
@@ -51,34 +51,22 @@ import { cn, isTyping } from "@/lib/utils"
 
 // Each animate-ui icon types its own animations; here they only take a className and play from AnimateIcon.
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean }
-export type SwitcherProject = { id: string; name: string; color: string; logo: string | null }
+export type SwitcherProject = { id: string; name: string; color: string; icon: string | null; logo: string | null }
 
-// Project selection mode: before any task work, pick a project or start one.
-const ORG_GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Overview",
-    items: [
-      { href: "/", label: "Home", icon: LayoutDashboardIcon, exact: true },
-      { href: "/activity", label: "Activity", icon: ActivityIcon },
-    ],
-  },
-  {
-    label: "Work",
-    items: [
-      { href: "/projects", label: "Projects", icon: BlocksIcon },
-      { href: "/workspace", label: "Workspace", icon: LayersIcon },
-      { href: "/meetings", label: "Meetings", icon: CalendarDaysIcon },
-    ],
-  },
-  {
-    label: "Manage",
-    items: [
-      { href: "/team", label: "Team", icon: UsersIcon },
-      { href: "/archive", label: "Archive", icon: ArchiveIcon },
-    ],
-  },
+// Project selection mode. Projects are picked on the pages themselves (Home's cards, the Projects table), so the sidebar
+// only links there; the team-wide pages sit at its foot.
+const HOME_NAV: NavItem[] = [
+  { href: "/", label: "Home", icon: LayoutDashboardIcon, exact: true },
+  { href: "/projects", label: "Projects", icon: BlocksIcon },
 ]
-const ORG_NAV = ORG_GROUPS.flatMap((g) => g.items)
+const MORE_NAV: NavItem[] = [
+  { href: "/activity", label: "Activity", icon: ActivityIcon },
+  { href: "/workspace", label: "Workspace", icon: LayersIcon },
+  { href: "/meetings", label: "Meetings", icon: CalendarDaysIcon },
+  { href: "/team", label: "Team", icon: UsersIcon },
+  { href: "/archive", label: "Archive", icon: ArchiveIcon },
+]
+const ORG_NAV: NavItem[] = [...HOME_NAV, ...MORE_NAV]
 
 // Task management mode: the project's own sections.
 const projectNav = (id: string): NavItem[] => [
@@ -107,7 +95,7 @@ function ModeSwitch({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Project selection mode's sidebar: the team, the dark New project button, then Projects, Workspace and Team.
+// Project selection mode's sidebar: the team, New project, Home, Projects, then the team-wide pages.
 export function OrgSidebar({ orgName, account }: { orgName?: React.ReactNode; account?: React.ReactNode }) {
   return (
     <Sidebar variant="inset" collapsible="icon" data-app-sidebar data-mode="projects">
@@ -120,7 +108,7 @@ export function OrgSidebar({ orgName, account }: { orgName?: React.ReactNode; ac
                   w.
                 </span>
                 <span className="flex min-w-0 flex-col leading-tight">
-                  <span className="truncate font-heading font-medium">WeTrack</span>
+                  <span className="truncate font-heading font-normal">WeTrack</span>
                   <span className="truncate text-xs text-muted-foreground">{orgName}</span>
                 </span>
               </SidebarMenuButton>
@@ -135,12 +123,11 @@ export function OrgSidebar({ orgName, account }: { orgName?: React.ReactNode; ac
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
-          {ORG_GROUPS.map((g, i) => (
-            <Fragment key={g.label}>
-              {i > 0 && <Separator className="mx-auto w-[calc(100%-1rem)]" />}
-              <NavGroup label={g.label} items={g.items} />
-            </Fragment>
-          ))}
+          <NavGroup items={HOME_NAV} />
+          <div className="mt-auto">
+            <Separator className="mx-auto w-[calc(100%-1rem)]" />
+            <NavGroup items={MORE_NAV} />
+          </div>
         </SidebarContent>
         <SidebarFooter>{account}</SidebarFooter>
       </ModeSwitch>
@@ -184,7 +171,7 @@ export function ProjectSidebar({ head, labels, account }: { head: React.ReactNod
 
 // The dark call to action at the top of each mode: New project, or New task inside a project.
 export const CTA =
-  "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+  "bg-primary font-normal text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
 
 // "← All projects", then the project you're in. Without `project`, the loading shape.
 export function ProjectSidebarHead({ project, archived }: { project?: SwitcherProject; archived?: boolean }) {
@@ -207,9 +194,11 @@ export function ProjectSidebarHead({ project, archived }: { project?: SwitcherPr
       <SidebarMenuItem>
         {project ? (
           <SidebarMenuButton size="lg" render={<Link href={projectHref(project.id)} />}>
-            <ProjectTile project={project} />
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-background">
+              <ProjectIcon id={project.id} icon={project.icon} />
+            </span>
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate font-heading font-medium">{project.name}</span>
+              <span className="truncate font-heading font-normal">{project.name}</span>
               <span className="truncate text-xs text-muted-foreground">{archived ? "Archived project" : "Project"}</span>
             </span>
           </SidebarMenuButton>
@@ -218,20 +207,6 @@ export function ProjectSidebarHead({ project, archived }: { project?: SwitcherPr
         )}
       </SidebarMenuItem>
     </SidebarMenu>
-  )
-}
-
-// A project as a square like the team's "w." tile: its logo, or its colour dot on a quiet tile.
-function ProjectTile({ project }: { project: SwitcherProject }) {
-  return (
-    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border bg-background">
-      {project.logo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- private, cookie-guarded image; next/image can't fetch it
-        <img src={project.logo} alt="" className="size-full object-contain" />
-      ) : (
-        <ProjectDot color={project.color} className="size-2.5" />
-      )}
-    </span>
   )
 }
 
@@ -255,10 +230,10 @@ function NavSkeleton({ label, rows }: { label: string; rows: number }) {
   )
 }
 
-function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
+function NavGroup({ label, items }: { label?: string; items: NavItem[] }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarGroupContent>
         {/* The path is unknown while a dynamic route prerenders; links show with nothing active until it streams in. */}
         <Suspense fallback={<NavLinks items={items} pathname={null} />}>
@@ -295,12 +270,12 @@ function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string | nu
   )
 }
 
-// The inset panel's top bar: sidebar toggle, the project switcher, then search and `tools` (the bell).
+// The inset panel's top bar: sidebar toggle, the project switcher (only inside a project), then search and `tools` (the bell).
 export function AppHeader({ switcher, tools }: { switcher?: React.ReactNode; tools?: React.ReactNode }) {
   return (
     <header
       data-app-header
-      className="@container sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4 md:rounded-t-xl"
+      className="@container relative z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/50 px-3 sm:px-4 md:rounded-t-xl"
     >
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
@@ -324,8 +299,8 @@ function PageTitle() {
   if (!here) return null
   return (
     <>
-      <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center @max-lg:hidden" />
-      <span className="truncate text-sm font-medium @max-lg:hidden">{here.label}</span>
+      {id && <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center @max-lg:hidden" />}
+      <span className={cn("truncate text-sm font-medium", id && "@max-lg:hidden")}>{here.label}</span>
     </>
   )
 }
@@ -334,12 +309,11 @@ export function SwitcherSkeleton() {
   return <span aria-hidden className="h-8 w-44 rounded-lg bg-muted" />
 }
 
-// coss.com's "Default / ● Development ⇅": the team, then the project you're in ("Select a project" while
-// picking one). Switching keeps the section you're on (Tasks stays Tasks); a task or point goes to its list.
+// coss.com's "Default / ● Development ⇅": the team, then the project you're in. Switching keeps the section you're on (Tasks stays Tasks); a task or point goes to its list.
 // Spotlight-sized rows: tall enough to aim at, base-size text, room around the icon.
 const ROW = "min-h-11 gap-3 rounded-row px-3 sm:text-base [&_svg:not([class*='size-'])]:size-5"
 
-export function ProjectSwitcher({ team, current, projects }: { team: string; current?: string; projects: SwitcherProject[] }) {
+export function ProjectSwitcher({ team, current, projects }: { team: string; current: string; projects: SwitcherProject[] }) {
   const pathname = usePathname()
   const here = projects.find((p) => p.id === current)
   const section = here ? (pathname?.split("/")[3] ?? "") : ""
@@ -352,8 +326,8 @@ export function ProjectSwitcher({ team, current, projects }: { team: string; cur
         <span aria-hidden className="text-muted-foreground/60 @max-lg:hidden">
           /
         </span>
-        {here ? <ProjectDot color={here.color} className="size-1.5" /> : <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-foreground/30" />}
-        <span className={cn("truncate", !here && "text-muted-foreground")}>{here?.name ?? "Select a project"}</span>
+        {here && <ProjectIcon id={here.id} icon={here.icon} />}
+        <span className="truncate">{here?.name}</span>
         <ChevronsUpDownIcon className="text-muted-foreground" />
       </MenuTrigger>
       <MenuPopup
@@ -377,7 +351,7 @@ export function ProjectSwitcher({ team, current, projects }: { team: string; cur
           <MenuGroupLabel className="px-3 pt-2 text-sm">Project</MenuGroupLabel>
           {projects.map((p) => (
             <MenuLinkItem key={p.id} className={ROW} render={<Link href={into(p.id)} />}>
-              <ProjectDot color={p.color} className="size-2.5" />
+              <ProjectIcon id={p.id} icon={p.icon} />
               <span className="truncate">{p.name}</span>
               {p.id === current && <CheckIcon className="ml-auto" />}
             </MenuLinkItem>
@@ -405,11 +379,10 @@ export function SearchButton() {
       <Button
         variant="outline"
         onClick={() => window.dispatchEvent(new Event(SEARCH_EVENT))}
-        aria-label="Search and commands"
         className="justify-start font-normal text-muted-foreground @max-2xl:size-8 @max-2xl:px-0 @2xl:w-60 @2xl:pr-1.5"
       >
         <SearchIcon />
-        <span className="@max-2xl:hidden">Search…</span>
+        <span className="@max-2xl:sr-only">Search…</span>
         <KbdGroup className="ml-auto @max-2xl:hidden">
           <CossKbd>⌘</CossKbd>
           <CossKbd>K</CossKbd>

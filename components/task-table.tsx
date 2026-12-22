@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { deleteTask, loadSubtasks, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
 import { LabelTag, StatusIcon } from "@/components/bits"
+import { Button } from "@/components/coss/button"
 import { Spinner } from "@/components/coss/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { SortHead } from "@/components/data-table"
@@ -19,7 +20,7 @@ import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } fr
 import { formatDate, HEALTH, PRIORITY, STATUS } from "@/lib/labels"
 import type { Sort } from "@/lib/paging"
 import { taskHref } from "@/lib/routes"
-import type { TaskSort } from "@/lib/task-views"
+import { groupByStatus, startsOpen, type TaskSort } from "@/lib/task-views"
 import { cn } from "@/lib/utils"
 
 const STATUS_OPTIONS = TASK_STATUSES.map((s) => ({
@@ -42,6 +43,7 @@ const PRIORITY_OPTIONS = TASK_PRIORITIES.map((p) => ({
 }))
 // Inline selects: flush with the cell until hovered, so the row reads as text.
 const inline = "ml-0 h-8 w-full justify-between rounded-lg px-2.5 hover:bg-muted dark:bg-transparent dark:hover:bg-muted"
+export type StatusCounts = Partial<Record<TaskStatus, number>>
 type Patch = { status?: TaskStatus; priority?: TaskPriority; assigneeIds?: string[] }
 
 // The tree column: sub-tasks sit one step in from their parent, joined to it by a line that runs down the parent's
@@ -51,11 +53,13 @@ const INDENT = 24
 const BASE = 20
 const trunk = (level: number) => BASE + (level - 1) * INDENT + INDENT / 2
 
-// One page of tasks, in the server's order (a sorted column, or overdue first then by deadline). The whole row opens the task; status,
+// One page of tasks under their status, in the server's order (status, then a sorted column, or overdue first then by deadline). The whole row opens the task; status,
 // priority and assignees change in place (optimistic, the server reconciles). A task with sub-tasks has an arrow that opens
 // them underneath, any depth. Narrow screens scroll the table, never the page.
 export function TaskTable({
   tasks,
+  counts,
+  searching,
   members,
   inProject,
   sort,
@@ -63,6 +67,9 @@ export function TaskTable({
   compact = false,
 }: {
   tasks: BrowserTask[]
+  /** How many match in each status, on every page. */
+  counts: StatusCounts
+  searching: boolean
   members: MemberLite[]
   /** Who tasks here can go to. */
   inProject: string[]
@@ -72,6 +79,9 @@ export function TaskTable({
   /** Beside the panel: no priority or assignee column, and no status either when very narrow. */
   compact?: boolean
 }) {
+  // Only the groups someone opened or closed; the rest follow startsOpen().
+  const [toggled, setToggled] = useState<Partial<Record<TaskStatus, boolean>>>({})
+  const groups = groupByStatus(tasks)
   return (
     <Table className={cn("table-fixed", compact ? "@max-4xl:[&_.extra]:hidden @max-xl:[&_.status]:hidden @max-md:[&_.count]:hidden" : "min-w-4xl")}>
       <TableHeader>
@@ -87,11 +97,33 @@ export function TaskTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {tasks.map((t) => (
-          <Row key={t.id} task={t} members={members} inProject={inProject} selectedId={selectedId} />
-        ))}
+        {/* Headings and rows are siblings in one body, so a task that changes status moves and keeps its open sub-tasks. */}
+        {groups.flatMap(({ status, tasks }) => {
+          const open = toggled[status] ?? startsOpen(status, { only: groups.length === 1, searching })
+          return [
+            <GroupHead key={status} status={status} count={counts[status] ?? tasks.length} open={open} onToggle={() => setToggled((g) => ({ ...g, [status]: !open }))} />,
+            ...(open ? tasks.map((t) => <Row key={t.id} task={t} members={members} inProject={inProject} selectedId={selectedId} />) : []),
+          ]
+        })}
       </TableBody>
     </Table>
+  )
+}
+
+// A status over its tasks: far from the group above (32px), close to its own rows, its name in line with their titles.
+// One cell, not a colSpan: spanning the columns `compact` hides would bring them back as empty ones.
+function GroupHead({ status, count, open, onToggle }: { status: TaskStatus; count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <TableRow className="pointer-events-none border-0">
+      <TableCell className="px-4 pt-8 pb-1 in-[tr:first-child]:pt-3">
+        <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle} className="pointer-events-auto gap-2 ps-1 pe-2 font-normal">
+          <StatusIcon status={status} />
+          <span className="ps-1.75">{STATUS[status].label}</span>
+          <span className="tabular text-muted-foreground">{count}</span>
+          <ChevronRightIcon className={cn("text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open && "rotate-90")} />
+        </Button>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -199,7 +231,7 @@ function Row({
 
   return (
     <>
-      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group", t.id === selectedId && "task-selected", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
+      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group border-0", t.id === selectedId && "task-selected", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
         <TableCell className="h-12" style={{ paddingLeft: BASE + depth * INDENT }}>
           {guides.map((more, i) => more && <span key={i} aria-hidden className="absolute inset-y-0 w-px bg-border" style={{ left: trunk(i + 1) }} />)}
           {depth > 0 && (
@@ -227,7 +259,7 @@ function Row({
               href={taskHref(t.projectId, t.id)}
               aria-current={t.id === selectedId || undefined}
               className={cn(
-                "truncate outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset",
+                "truncate leading-normal outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset",
                 done && "text-muted-foreground line-through decoration-foreground/30"
               )}
             >

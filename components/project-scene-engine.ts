@@ -359,6 +359,8 @@ export function mountScene(root: HTMLElement, data: SceneData, hooks: Hooks, vie
     return { set: () => {}, select: () => {}, focus: () => null, view: () => view!, home: () => {}, turn: () => {}, dispose: () => {} }
   }
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+  // Reading a shader's errors makes the page wait for the graphics driver, which froze phones for seconds.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production"
   let pal = readPalette(root)
   let alive = true
   const tints: ((p: Palette) => void)[] = []
@@ -1212,7 +1214,12 @@ export function mountScene(root: HTMLElement, data: SceneData, hooks: Hooks, vie
       measured = 0
     }
   }
-  raf = requestAnimationFrame(frame)
+  // The first frame waits for its shaders to compile in the background, instead of freezing the page on them.
+  void renderer.compileAsync(scene, camera).then(() => {
+    if (!alive) return
+    last = performance.now()
+    raf = requestAnimationFrame(frame)
+  })
 
   return {
     set(next) {

@@ -53,6 +53,7 @@ import { plainText } from "@/lib/markdown"
 import { isPushEndpoint } from "@/lib/notifications"
 import { notify } from "@/lib/notify"
 import { assigneesAfterMove } from "@/lib/project-people"
+import { PROJECT_ICONS } from "@/lib/project-icon"
 import { listSubtasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { getSession, requireMember } from "@/lib/session"
@@ -252,6 +253,7 @@ const projectDescription = z.string().trim().max(2000, "Keep the description und
 const projectInput = z.object({
   name: z.string().trim().min(1, "Name the project.").max(60),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  icon: z.enum(PROJECT_ICONS).optional(),
 })
 
 // A project's named links (staging, production, a Figma file …), saved with the project: the list sent replaces the one stored.
@@ -281,7 +283,7 @@ async function replaceLinks(orgId: string, projectId: string, links: z.output<ty
 // From the /create page: name, colour, an optional description and an optional logo image, as form data.
 export async function createProject(form: FormData): Promise<Result & { id?: string }> {
   const me = await requireMember()
-  const parsed = projectInput.safeParse({ name: form.get("name") ?? "", color: form.get("color") ?? "" })
+  const parsed = projectInput.safeParse({ name: form.get("name") ?? "", color: form.get("color") ?? "", icon: form.get("icon") ?? undefined })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   const description = projectDescription.safeParse(form.get("description") ?? "")
   if (!description.success) return { error: description.error.issues[0].message }

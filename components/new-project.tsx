@@ -5,14 +5,17 @@ import Link from "next/link"
 
 import { AnimateIcon } from "@/components/animate-ui/icons/icon"
 import { PlusIcon as AnimatedPlusIcon } from "@/components/animate-ui/icons/plus"
+import { ProjectIcon } from "@/components/bits"
 import { Button as CossButton } from "@/components/coss/button"
 import { SidebarMenuButton } from "@/components/ui/sidebar"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { PROJECT_COLORS } from "@/lib/labels"
+import { PROJECT_ICONS, type ProjectIconName } from "@/lib/project-icon"
 import { CREATE_PROJECT_HREF } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
 // Every "New project" goes to the /create page. "tile": the dashed card. "button": a pill, for the 3D workspace's
-// panels. "outline": the coss button over the picker's project list. "sidebar": the dark call to action at the top
+// panels. "outline": the coss button in an empty project list. "sidebar": the dark call to action at the top
 // of project selection mode.
 export function NewProject({ variant = "tile" }: { variant?: "tile" | "button" | "sidebar" | "outline" }) {
   if (variant === "outline")
@@ -47,6 +50,26 @@ export function NewProject({ variant = "tile" }: { variant?: "tile" | "button" |
       <PlusIcon className={variant === "tile" ? "size-6" : "size-4"} />
       New project
     </Link>
+  )
+}
+
+// The project icon choices, on the New project and Edit project form.
+export function IconPicker({ value, onChange }: { value: ProjectIconName; onChange: (icon: ProjectIconName) => void }) {
+  return (
+    <ToggleGroup
+      aria-label="Icon"
+      variant="outline"
+      value={[value]}
+      // Pressing the chosen one again would leave none: keep it.
+      onValueChange={([next]) => next && onChange(next as ProjectIconName)}
+      className="flex-wrap gap-2 *:rounded-lg! *:border!"
+    >
+      {PROJECT_ICONS.map((name) => (
+        <ToggleGroupItem key={name} value={name} aria-label={name} className="transition-[scale,background-color] active:scale-95 data-pressed:border-foreground!">
+          <ProjectIcon id="" icon={name} />
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 

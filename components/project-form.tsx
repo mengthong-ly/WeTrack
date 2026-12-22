@@ -12,14 +12,15 @@ import { Button } from "@/components/coss/button"
 import { Input } from "@/components/coss/input"
 import { Textarea } from "@/components/coss/textarea"
 import { FormActions, FormCard, FormError, FormField, FormPage } from "@/components/form-page"
-import { ColorSwatches } from "@/components/new-project"
+import { ColorSwatches, IconPicker } from "@/components/new-project"
 import { type LinkDraft, ProjectLinksField } from "@/components/project-links-field"
 import { imageForm, shrink } from "@/lib/image"
 import { PROJECT_COLORS } from "@/lib/labels"
+import { type ProjectIconName, projectIconName } from "@/lib/project-icon"
 import { projectHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
-type Initial = { id: string; name: string; description: string | null; color: string; logo: string | null }
+type Initial = { id: string; name: string; description: string | null; color: string; icon: string | null; logo: string | null }
 type Photo = { blob?: Blob; url: string } | null
 
 const pill =
@@ -31,6 +32,7 @@ export function ProjectForm({ project, links: savedLinks = [] }: { project?: Ini
   const router = useRouter()
   const [name, setName] = useState(project?.name ?? "")
   const [color, setColor] = useState(project?.color ?? PROJECT_COLORS[6])
+  const [icon, setIcon] = useState<ProjectIconName>(project ? projectIconName(project) : "folder")
   const [photo, setPhoto] = useState<Photo>(project?.logo ? { url: project.logo } : null)
   const [photoChanged, setPhotoChanged] = useState(false)
   const [links, setLinks] = useState(savedLinks)
@@ -47,7 +49,7 @@ export function ProjectForm({ project, links: savedLinks = [] }: { project?: Ini
 
   function submit(form: FormData) {
     const kept = links.filter((l) => l.title.trim() || l.url.trim())
-    const fields = { name, description: String(form.get("description") ?? ""), color }
+    const fields = { name, description: String(form.get("description") ?? ""), color, icon }
     start(async () => {
       if (!project) {
         const data = new FormData()
@@ -78,7 +80,7 @@ export function ProjectForm({ project, links: savedLinks = [] }: { project?: Ini
       description={project ? `Change how ${project.name} looks and reads everywhere.` : "A client or product. Tasks, feedback and client updates live inside it."}
     >
       <FormCard action={submit}>
-        <FormField label="Photo" hint="Optional. Shown instead of the colour dot. PNG, JPG, WebP or GIF; square looks best.">
+        <FormField label="Photo" hint="Optional. Shown in the 3D workspace. PNG, JPG, WebP or GIF; square looks best.">
           <div className="flex items-center gap-4">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local preview or the private, cookie-guarded logo
@@ -127,6 +129,10 @@ export function ProjectForm({ project, links: savedLinks = [] }: { project?: Ini
 
         <FormField label="Description" hint="Optional. What the project is for.">
           <Textarea name="description" defaultValue={project?.description ?? ""} maxLength={2000} rows={4} placeholder="What is this project? Who is it for?" />
+        </FormField>
+
+        <FormField label="Icon" hint="Marks this project in the sidebar and lists.">
+          <IconPicker value={icon} onChange={setIcon} />
         </FormField>
 
         <FormField label="Colour" hint="The dot that marks this project's tasks and rows.">

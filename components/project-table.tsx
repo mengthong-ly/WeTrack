@@ -4,7 +4,7 @@ import { BlocksIcon, SearchXIcon, SendIcon } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 
-import { ProgressCircle, ProjectDot } from "@/components/bits"
+import { ProgressCircle, ProjectIcon } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import {
@@ -34,6 +34,7 @@ export type ProjectRow = {
   id: string
   name: string
   color: string
+  icon: string | null
   logo: string | null
   health: ProjectHealth | null // null: no tasks yet
   progress: number
@@ -83,7 +84,7 @@ export function ProjectTable({ projects, greeting }: { projects: ProjectRow[]; g
   const filtered = q || filter !== "all"
   return (
     <>
-      <PageHead tone="warning" icon={<BlocksIcon />} title="Projects" count={projects.length} description={greeting} actions={<NewProject variant="outline" />} />
+      <PageHead tone="warning" icon={<BlocksIcon />} title="Projects" count={projects.length} description={greeting} />
       <Toolbar>
         <FilterTabs
           label="Show"
@@ -158,7 +159,7 @@ function Row({ project: p }: { project: ProjectRow }) {
     <TableRow>
       <TableCell className="h-14 ps-5">
         <span className="flex min-w-0 items-center gap-3">
-          <Mark project={p} />
+          <ProjectIcon id={p.id} icon={p.icon} className="text-muted-foreground" />
           <span className="flex min-w-0 flex-col gap-1">
             {/* The name's link covers the row; the Client updates link sits above it (z-10). */}
             <Link
@@ -191,22 +192,7 @@ function Row({ project: p }: { project: ProjectRow }) {
       <TableCell className={cn("tabular text-right", p.overdue > 0 ? HEALTH.overdue.className : "text-muted-foreground")}>{p.overdue}</TableCell>
       <TableCell className="tabular text-muted-foreground">{p.nextDue ?? "—"}</TableCell>
       <TableCell className="relative z-10">
-        <Tooltip>
-          <TooltipTrigger
-            delay={400}
-            render={
-              <Link
-                href={updatesHref(p.id)}
-                aria-label={p.toTell ? `Client updates, ${p.toTell} to tell` : "Client updates"}
-                className="relative grid size-8 place-items-center rounded-lg text-muted-foreground transition-[background-color,color,scale] hover:bg-muted hover:text-foreground active:scale-95"
-              />
-            }
-          >
-            <SendIcon className="size-4" />
-            {p.toTell > 0 && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
-          </TooltipTrigger>
-          <TooltipContent className="rounded-full px-3 py-1.5">{p.toTell ? `${p.toTell} to tell the client` : "Client updates"}</TooltipContent>
-        </Tooltip>
+        <ClientUpdatesLink project={p} />
       </TableCell>
       <TableCell className="relative z-10 pe-3 text-right">
         <ProjectMenu project={p} />
@@ -215,19 +201,23 @@ function Row({ project: p }: { project: ProjectRow }) {
   )
 }
 
-// The project's logo, or its initial on a quiet circle, with its colour as a dot on the edge.
-function Mark({ project: p }: { project: ProjectRow }) {
+export function ClientUpdatesLink({ project: p }: { project: Pick<ProjectRow, "id" | "toTell"> }) {
   return (
-    <span aria-hidden className="relative shrink-0">
-      {p.logo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- private, cookie-guarded image; next/image can't fetch it
-        <img src={p.logo} alt="" className="size-9 rounded-full bg-background object-contain ring-1 ring-foreground/10" />
-      ) : (
-        <span className="grid size-9 place-items-center rounded-full bg-muted font-heading text-sm font-medium ring-1 ring-foreground/10">
-          {p.name.slice(0, 1).toUpperCase()}
-        </span>
-      )}
-      <ProjectDot color={p.color} className="absolute right-0 bottom-0 size-2.5 ring-2 ring-card" />
-    </span>
+    <Tooltip>
+      <TooltipTrigger
+        delay={400}
+        render={
+          <Link
+            href={updatesHref(p.id)}
+            aria-label={p.toTell ? `Client updates, ${p.toTell} to tell` : "Client updates"}
+            className="relative grid size-8 place-items-center rounded-lg text-muted-foreground transition-[background-color,color,scale] hover:bg-muted hover:text-foreground active:scale-95"
+          />
+        }
+      >
+        <SendIcon className="size-4" />
+        {p.toTell > 0 && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
+      </TooltipTrigger>
+      <TooltipContent className="rounded-full px-3 py-1.5">{p.toTell ? `${p.toTell} to tell the client` : "Client updates"}</TooltipContent>
+    </Tooltip>
   )
 }

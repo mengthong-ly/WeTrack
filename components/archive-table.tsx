@@ -5,13 +5,13 @@ import { useTransition } from "react"
 import { toast } from "sonner"
 
 import { deleteProject, restoreProject } from "@/app/actions"
-import { ProjectMark } from "@/components/bits"
+import { ProjectIcon } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { DataEmpty, DataFrame, PageHead } from "@/components/data-table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-export type ArchivedRow = { id: string; name: string; color: string; logo: string | null; tasks: number }
+export type ArchivedRow = { id: string; name: string; color: string; icon: string | null; logo: string | null; tasks: number }
 
 // Archived projects as a data table: Restore puts one back in Projects with its tasks; the row menu deletes it for good
 // (owners and admins). Few enough to show at once, so no search or paging yet.
@@ -75,7 +75,7 @@ function Row({ project: p, canDelete }: { project: ArchivedRow; canDelete: boole
     <TableRow>
       <TableCell className="h-14 ps-5">
         <span className="flex min-w-0 items-center gap-3">
-          <ProjectMark color={p.color} logo={p.logo} className="size-8" />
+          <ProjectIcon id={p.id} icon={p.icon} className="text-muted-foreground" />
           <span className="truncate font-heading font-medium">{p.name}</span>
         </span>
       </TableCell>

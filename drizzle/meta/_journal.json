@@ -169,6 +169,13 @@
       "when": 1797924172932,
       "tag": "0023_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797927671096,
+      "tag": "0024_premium_mysterio",
+      "breakpoints": true
     }
   ]
 }

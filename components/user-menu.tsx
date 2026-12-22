@@ -33,10 +33,11 @@ export function UserMenu({
   return (
     <DropdownMenu>
       {/* The sidebar footer row: avatar, name and email; the avatar alone when the sidebar is collapsed. */}
-      <DropdownMenuTrigger aria-label="Account" render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
+      <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
+        <span className="sr-only">Account</span>
         <UserAvatar user={user} className="size-8 ring-0" />
         <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate font-medium">{user.name}</span>
+          <span className="truncate">{user.name}</span>
           <span className="truncate text-xs text-muted-foreground">{user.email}</span>
         </span>
         <ChevronsUpDownIcon className="ml-auto text-muted-foreground" />

@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
       if (windows.some((w) => w.visibilityState === "visible" && w.focused)) return
       await self.registration.showNotification(data.title, {
         body: data.body,
-        icon: "/icons/icon-192.png",
+        icon: "/brand/wetrack/web/pwa-192.png",
         tag: data.url, // a second change to the same task replaces the first banner
         renotify: true,
         data: { url: data.url },

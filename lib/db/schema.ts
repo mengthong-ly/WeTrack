@@ -44,6 +44,8 @@ export const project = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     color: text("color").notNull().default("#737373"),
+    // null: never picked, so one comes from the id (lib/project-icon.ts).
+    icon: text("icon"),
     logoId: text("logo_id").references((): AnyPgColumn => attachment.id, { onDelete: "set null" }),
     archived: boolean("archived").notNull().default(false),
     createdAt: createdAt(),

@@ -202,7 +202,7 @@ export function Workspace({
     <>
       <h1 className="sr-only">Workspace</h1>
       {/* Fills the inset panel under its header (SidebarInset is the positioned box). */}
-      <div className="absolute inset-x-0 top-14 bottom-0">
+      <div className="absolute inset-0">
         <ProjectScene
           data={scene}
           chrome="page"

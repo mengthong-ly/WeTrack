@@ -123,7 +123,7 @@ export function FilterTabs<T extends string>({
 }
 
 // A count inside a filter tab.
-export const TabCount = ({ n }: { n: number }) => (n > 0 ? <span className="tabular text-xs opacity-60">{n}</span> : null)
+export const TabCount = ({ n }: { n: number }) => (n > 0 ? <span className="tabular text-xs">{n}</span> : null)
 
 // Search that writes to the URL a beat after typing stops. "/" focuses it, Esc clears it, and Back / Forward bring
 // their own text back into the field.
@@ -268,7 +268,7 @@ export function DataFrame({
   children: React.ReactNode
 }) {
   return (
-    <CardFrame id={id} aria-busy={pending} className="scroll-mt-20">
+    <CardFrame id={id} aria-busy={pending} className="scroll-mt-6">
       <CardFrameHeader className="flex-row items-center px-5 py-3">
         <CardFrameTitle className="flex items-baseline gap-2 font-medium">
           {title}
@@ -335,7 +335,7 @@ export function DataPagination({
   const go = (p: number) => {
     onPage(p)
     const frame = document.getElementById(frameId)
-    if (frame && frame.getBoundingClientRect().top < 0) frame.scrollIntoView({ block: "start" })
+    if (frame && frame.getBoundingClientRect().top < (frame.closest("[data-slot=content]")?.getBoundingClientRect().top ?? 0)) frame.scrollIntoView({ block: "start" })
   }
   const from = (page - 1) * size + 1
   const to = Math.min(page * size, total)

@@ -18,7 +18,7 @@ export type EditorPrefs = {
   open: boolean
 }
 
-const DEFAULTS: EditorPrefs = { font: "sans", size: 16, leading: 1.6, width: 100, markdown: false, open: true }
+const DEFAULTS: EditorPrefs = { font: "sans", size: 14, leading: 1.6, width: 100, markdown: false, open: true }
 const KEY = "wetrack:editor"
 const listeners = new Set<() => void>()
 let cache: EditorPrefs | null = null
@@ -72,7 +72,7 @@ export function FocusLayout({
   const prefs = useEditorPrefs()
   const card = "flex flex-col gap-2 rounded-panel bg-card p-2 shadow-sm @4xl:rounded-none @4xl:bg-transparent @4xl:p-0 @4xl:shadow-none"
   const panel =
-    "transition-[opacity,translate] duration-200 ease-out-expo starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0 @4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-3rem)] @4xl:w-72 @4xl:shrink-0 @4xl:overflow-y-auto @4xl:overscroll-contain"
+    "transition-[opacity,translate] duration-200 ease-out-expo starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0 @4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-7.5rem)] @4xl:w-72 @4xl:shrink-0 @4xl:overflow-y-auto @4xl:overscroll-contain"
   return (
     <div data-tools={prefs.open ? "open" : undefined} className="@container">
       <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">

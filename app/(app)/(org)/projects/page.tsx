@@ -4,13 +4,14 @@ import { Suspense } from "react"
 import { Reveal } from "@/components/motion-bits"
 import { ProjectTable } from "@/components/project-table"
 import { summarize } from "@/lib/dashboard"
-import { formatDate, HEALTH, STATUS } from "@/lib/labels"
+import { HEALTH, STATUS } from "@/lib/labels"
+import { projectRows } from "@/lib/project-rows"
 import { listProjects, listTasks, unreportedCounts } from "@/lib/queries"
-import { effectiveProgress, health, projectHealth, todayISO } from "@/lib/schedule"
+import { todayISO } from "@/lib/schedule"
 import { requireMember } from "@/lib/session"
-import { assignedTo, byDeadline } from "@/lib/task-view"
+import { assignedTo } from "@/lib/task-view"
 import { greeting, longDate } from "@/lib/time"
-import { attachmentSrc, cn } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Projects" }
 
@@ -46,26 +47,7 @@ export default async function ProjectsPage() {
               ))}
             </>
           }
-          projects={projects.map((p) => {
-            const pt = tasks.filter((t) => t.projectId === p.id)
-            const open = pt.filter((t) => t.status !== "completed")
-            const next = open.filter((t) => t.deadline).sort(byDeadline)[0]
-            return {
-              id: p.id,
-              name: p.name,
-              color: p.color,
-              logo: p.logoId && attachmentSrc(p.logoId),
-              health: pt.length ? projectHealth(pt, today) : null,
-              progress: pt.length ? Math.round(pt.reduce((n, t) => n + effectiveProgress(t), 0) / pt.length) : 0,
-              open: open.length,
-              done: pt.length - open.length,
-              yours: open.filter((t) => assignedTo(t, me.user.id)).length,
-              overdue: open.filter((t) => health(t, today) === "overdue").length,
-              nextDue: next?.deadline ? formatDate(next.deadline) : null,
-              nextDueOn: next?.deadline ?? null,
-              toTell: unreported.get(p.id) ?? 0,
-            }
-          })}
+          projects={projectRows(projects, tasks, unreported, me.user.id, today)}
         />
       </Suspense>
     </Reveal>

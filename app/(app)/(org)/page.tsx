@@ -1,167 +1,67 @@
-import {
-  BellDotIcon,
-  CalendarClockIcon,
-  LayoutDashboardIcon,
-  TriangleAlertIcon,
-  ZapIcon,
-} from "lucide-react"
 import type { Metadata } from "next"
-import Link from "next/link"
+import { Suspense } from "react"
 
-import { ActivityRow } from "@/components/activity-row"
-import { PageHead } from "@/components/data-table"
+import { GetStartedSteps, HomeHero } from "@/components/home-hero"
 import { Reveal } from "@/components/motion-bits"
-import { QuickActions } from "@/components/quick-actions"
-import { StatTile } from "@/components/stat-tile"
-import { UnseenList } from "@/components/unseen-list"
-import { summarize } from "@/lib/dashboard"
-import { HEALTH } from "@/lib/labels"
-import {
-  listTasks,
-  previousLogin,
-  recentActivity,
-  unseenTasks,
-} from "@/lib/queries"
+import { ProjectGrid } from "@/components/project-grid"
+import { projectRows } from "@/lib/project-rows"
+import { listMembers, listProjects, listTasks, unreportedCounts } from "@/lib/queries"
+import { CREATE_PROJECT_HREF, tasksHref } from "@/lib/routes"
 import { todayISO } from "@/lib/schedule"
 import { requireMember } from "@/lib/session"
-import { assignedTo } from "@/lib/task-view"
-import { ago, dateTime, greeting, longDate } from "@/lib/time"
+import { greeting, longDate } from "@/lib/time"
 
 export const metadata: Metadata = { title: "Home" }
 
-// Where you land: shortcuts for what you start most, how your own work stands, what changed on your tasks since you last
-// opened them, and what the team has been doing. Projects, with the full list, are one click away.
+// Where you land, about projects only: how they're doing, the first steps while a team is new, then each project as a
+// card to step into.
 export default async function Home() {
   const me = await requireMember()
   const today = todayISO()
-  const now = new Date()
-  const [tasks, unseen, activity, lastLogin] = await Promise.all([
+  const [projects, tasks, members, unreported] = await Promise.all([
+    listProjects(me.orgId),
     listTasks(me.orgId),
-    unseenTasks(me.orgId, me.user.id),
-    recentActivity(me.orgId, 5),
-    previousLogin(me.user.id),
+    listMembers(me.orgId),
+    unreportedCounts(me.orgId),
   ])
-  const mine = summarize(
-    tasks.filter((t) => assignedTo(t, me.user.id)),
-    today
-  )
+  const summaries = projectRows(projects, tasks, unreported, me.user.id, today)
+  const late = summaries.filter((p) => p.overdue > 0).length
+  const summary = !summaries.length
+    ? "Start a project for each client or piece of work."
+    : late
+      ? `${late} of ${summaries.length} ${summaries.length === 1 ? "project has" : "projects have"} overdue work.`
+      : "No project has overdue work."
+  const canInvite = me.role !== "member"
+  const steps = [
+    { title: "Create a project", hint: "One for each client or piece of work.", href: CREATE_PROJECT_HREF, done: projects.length > 0 },
+    {
+      title: "Add a task",
+      hint: "Tasks live inside a project.",
+      href: projects[0] ? tasksHref(projects[0].id) : CREATE_PROJECT_HREF,
+      done: tasks.length > 0,
+    },
+    ...(canInvite
+      ? [{ title: "Invite a teammate", hint: "Share your team's join code.", href: "/team", done: members.length > 1 }]
+      : []),
+  ]
 
   return (
-    <Reveal className="flex flex-col gap-6">
-      <PageHead
-        icon={<LayoutDashboardIcon />}
-        tone="info"
-        title="Home"
-        description={
-          <>
-            {greeting()}, {me.user.name.split(" ")[0]}. {longDate()}.{" "}
-            <span className="whitespace-nowrap">
-              {lastLogin
-                ? `Last signed in ${dateTime(lastLogin)}.`
-                : "Welcome to your first visit."}
-            </span>
-          </>
-        }
-      />
-
-      <QuickActions />
-
-      <section
-        aria-label="Overview"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <StatTile
-          index={0}
-          icon={ZapIcon}
-          accent="sky"
-          label="In progress"
-          value={mine.focus.length}
-          meta="yours"
+    <div className="flex flex-col gap-8">
+      <Reveal>
+        <HomeHero
+          title={`${greeting()}, ${me.user.name.split(" ")[0]}`}
+          summary={`${me.orgName}, ${longDate()}. ${summary}`}
+          canInvite={canInvite}
         />
-        <StatTile
-          index={1}
-          icon={CalendarClockIcon}
-          accent="amber"
-          label="Due this week"
-          value={mine.dueThisWeek}
-          meta="yours"
-        />
-        <StatTile
-          index={2}
-          icon={TriangleAlertIcon}
-          accent="rose"
-          label="Overdue"
-          value={mine.overdue}
-          meta="yours"
-          metaClassName={mine.overdue ? HEALTH.overdue.className : undefined}
-        />
-        <StatTile
-          index={3}
-          icon={BellDotIcon}
-          accent="violet"
-          label="New for you"
-          value={unseen.total}
-          meta="since you looked"
-        />
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
-        <Reveal
-          index={4}
-          className="rounded-sheet bg-card p-3 shadow-sm sm:p-4"
-        >
-          <div className="flex items-baseline justify-between px-3 pt-2 pb-3">
-            <h2 className="text-lg">New for you</h2>
-            <Link
-              href="/projects"
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              All projects
-            </Link>
-          </div>
-          <UnseenList
-            total={unseen.total}
-            tasks={unseen.rows.map((t) => ({
-              id: t.id,
-              title: t.title,
-              status: t.status,
-              projectId: t.projectId,
-              projectName: t.projectName,
-              projectColor: t.projectColor,
-              changed: `changed ${ago(new Date(t.changedAt), now)}`,
-              opened: t.viewedAt
-                ? `opened ${ago(t.viewedAt, now)}`
-                : "never opened",
-            }))}
-          />
-        </Reveal>
-
-        <Reveal
-          index={5}
-          className="flex flex-col gap-3 rounded-sheet bg-card p-6 shadow-sm"
-        >
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-lg">Activity</h2>
-            <Link
-              href="/activity"
-              className="text-sm text-muted-foreground hover:text-foreground"
-            >
-              View more
-            </Link>
-          </div>
-          {activity.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nothing yet. Work on tasks and it shows here.
-            </p>
-          ) : (
-            <ol className="flex flex-col gap-3">
-              {activity.map((a) => (
-                <ActivityRow key={a.id} a={a} now={now} />
-              ))}
-            </ol>
-          )}
-        </Reveal>
-      </div>
-    </Reveal>
+      </Reveal>
+      <Reveal index={1} className="empty:hidden">
+        <GetStartedSteps steps={steps} />
+      </Reveal>
+      <Reveal index={2}>
+        <Suspense>
+          <ProjectGrid projects={summaries} />
+        </Suspense>
+      </Reveal>
+    </div>
   )
 }

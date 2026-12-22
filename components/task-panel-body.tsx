@@ -1,0 +1,279 @@
+"use client"
+
+// The right panel's contents: an open task or a new one's draft. task-panel.tsx loads this after the page.
+
+import type { Editor } from "@tiptap/react"
+import { ArrowUpIcon, ChevronLeftIcon, LinkIcon, Maximize2Icon, XIcon } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useRef, useState, useTransition } from "react"
+import { toast } from "sonner"
+
+import { deleteTask, markTaskSeen, setFeedbackResolved, updateTask } from "@/app/actions"
+import { setSearchParams } from "@/components/data-table"
+import { closePanel, openTask } from "@/components/detail-panel"
+import { SideSection } from "@/components/editor-tools"
+import type { FeedbackItem } from "@/components/feedback"
+import { ImageGallery } from "@/components/image-gallery"
+import { MeetingList } from "@/components/meeting-list"
+import type { TaskDetailData } from "@/components/task-detail"
+import { TaskMenu } from "@/components/task-menu"
+import { iconButton, type Lists, PanelLoading } from "@/components/task-panel"
+import { CaptureHint, Comments, EditableTitle, RichText, RoundCheck, type SaveTask, Subtasks, TaskFields, useTaskDraft } from "@/components/task-parts"
+import { Button } from "@/components/ui/button"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { uploadTo } from "@/lib/image"
+import { plainText } from "@/lib/markdown"
+import type { MemberLite, ProjectLite } from "@/lib/options"
+import { blankTask, readDraft } from "@/lib/panel"
+import type { MeetingItem } from "@/lib/queries"
+import { feedbackHref, taskHref } from "@/lib/routes"
+import { cn } from "@/lib/utils"
+
+type Detail = { task: TaskDetailData; projects: ProjectLite[]; members: MemberLite[]; meetings: MeetingItem[]; feedback: FeedbackItem[] }
+
+const TITLE = "text-lg"
+
+function Head({ start, children, arrows }: { start: React.ReactNode; children?: React.ReactNode; arrows?: boolean }) {
+  return (
+    <div className="flex items-center gap-1">
+      <div className={cn("min-w-0 flex-1 truncate text-sm text-muted-foreground", arrows && "pl-20")}>{start}</div>
+      {children}
+      <button type="button" aria-label="Close panel" onClick={closePanel} className={iconButton}>
+        <XIcon className="size-4" />
+      </button>
+    </div>
+  )
+}
+
+export function LoadedTask({ taskId, rev }: { taskId: string; rev: unknown }) {
+  const [data, setData] = useState<Detail | "missing" | "failed" | null>(null)
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    fetch(`/api/tasks/${encodeURIComponent(taskId)}`, { signal: ctrl.signal })
+      .then(async (r) => {
+        if (r.status === 404) return setData("missing")
+        if (!r.ok) throw new Error(`${r.status}`)
+        setData(await r.json())
+      })
+      .catch((e: Error) => {
+        if (e.name === "AbortError") return
+        toast.error("Couldn't load the task. Try again.")
+        setData((d) => d ?? "failed")
+      })
+    return () => ctrl.abort()
+  }, [taskId, rev, retry])
+
+  useEffect(() => {
+    void markTaskSeen(taskId)
+  }, [taskId])
+
+  if (typeof data !== "object" || !data)
+    return (
+      <div className="flex flex-col gap-3">
+        <Head arrows start={null} />
+        {data === null ? (
+          <PanelLoading />
+        ) : (
+          <div className="rounded-card bg-muted/60 px-5 py-6 text-sm text-muted-foreground">
+            {data === "missing" ? (
+              "This task isn't here any more. Close the panel and pick another."
+            ) : (
+              <Button type="button" variant="secondary" className="rounded-full" onClick={() => { setData(null); setRetry((n) => n + 1) }}>
+                Try again
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+
+  return <Task data={data} change={(fn) => setData((d) => (typeof d === "object" && d ? fn(d) : d))} reload={() => setRetry((n) => n + 1)} />
+}
+
+function Task({ data, change, reload }: { data: Detail; change: (fn: (d: Detail) => Detail) => void; reload: () => void }) {
+  const { task, projects, members, meetings, feedback } = data
+  const [, start] = useTransition()
+  const addRef = useRef<HTMLInputElement>(null)
+  const parent = task.ancestors.at(-1)
+  const href = taskHref(task.projectId, task.id)
+
+  // Shown at once; the refetch after the action brings the derived facts (health, days left).
+  const save: SaveTask = (patch) => {
+    change((d) => ({ ...d, task: { ...d.task, ...(patch as Partial<TaskDetailData>) } }))
+    start(async () => {
+      const res = await updateTask(task.id, patch)
+      if (!res.error) return
+      toast.error(res.error)
+      reload()
+    })
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + href)
+      toast.success("Link copied")
+    } catch {
+      toast.error("Couldn't copy the link. Open the full page and copy its address.")
+    }
+  }
+
+  async function remove() {
+    const also = task.subtasks.length ? " and everything under it" : ""
+    if (!confirm(`Delete “${task.title}”${also}? This can't be undone.`)) return
+    const res = await deleteTask(task.id)
+    if (res.error) return void toast.error(res.error)
+    toast.success("Task deleted")
+    closePanel()
+  }
+
+  function resolve(id: string, resolved: boolean) {
+    const set = (v: boolean) => change((d) => ({ ...d, feedback: d.feedback.map((f) => (f.id === id ? { ...f, resolved: v } : f)) }))
+    set(resolved)
+    start(async () => {
+      const res = await setFeedbackResolved(id, resolved)
+      if (!res.error) return
+      toast.error(res.error)
+      set(!resolved)
+    })
+  }
+
+  return (
+    <ImageGallery>
+      <div className="flex flex-col gap-3">
+        <Head
+          arrows
+          start={
+            parent && (
+              <button type="button" onClick={() => openTask(parent.id)} className="flex max-w-full items-center gap-1 rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                <ChevronLeftIcon className="size-4 shrink-0" />
+                <span className="truncate">{parent.title}</span>
+              </button>
+            )
+          }
+        >
+          <TaskMenu task={task} onDelete={remove} className={iconButton}>
+            <DropdownMenuItem onClick={copy}>
+              <LinkIcon />
+              Copy link
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={href} />}>
+              <Maximize2Icon />
+              Open full page
+            </DropdownMenuItem>
+          </TaskMenu>
+        </Head>
+        <div className="px-2">
+          <EditableTitle value={task.title} onSave={(title) => save({ title })} className={TITLE} />
+        </div>
+        <SideSection label="Task">
+          <TaskFields task={task} projects={projects} members={members} save={save} />
+        </SideSection>
+        <div className="px-2">
+          <RichText
+            aria-label="Description"
+            defaultValue={task.description}
+            placeholder="Add details, or type / for headings, checklists and images…"
+            onBlur={(md) => md !== (task.description ?? "") && save({ description: md || null })}
+            onImage={uploadTo}
+            contentClassName="min-h-20 text-sm"
+          />
+        </div>
+        <div className="px-2">
+          <Subtasks taskId={task.id} projectId={task.projectId} subtasks={task.subtasks} addRef={addRef} onOpen={openTask} />
+        </div>
+        <Feedback items={feedback} projectId={task.projectId} onResolve={resolve} />
+        <section aria-label="Comments" className="flex flex-col gap-2">
+          <h2 className="px-2 pt-1 text-lg">
+            Comments {task.commentTotal > 0 && <span className="tabular text-sm text-muted-foreground">{task.commentTotal}</span>}
+          </h2>
+          <Comments taskId={task.id} comments={task.comments} total={task.commentTotal} />
+        </section>
+        {meetings.length > 0 && <MeetingList meetings={meetings} />}
+      </div>
+    </ImageGallery>
+  )
+}
+
+function Feedback({ items, projectId, onResolve }: { items: FeedbackItem[]; projectId: string; onResolve: (id: string, resolved: boolean) => void }) {
+  const open = items.filter((f) => !f.resolved).length
+  if (items.length === 0) return null
+  return (
+    <section aria-label="Feedback" className="mt-5 flex flex-col gap-2 px-2">
+      <h2 className="text-lg">
+        Feedback {open > 0 && <span className="tabular text-sm text-muted-foreground">{open} open</span>}
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {items.map((f) => {
+          const text = plainText(f.body ?? "").trim() || "Screenshot"
+          return (
+            <li key={f.id} className="relative flex items-center gap-3 rounded-row bg-muted/60 px-4 py-3 transition-colors hover:bg-muted">
+              <RoundCheck
+                checked={f.resolved}
+                label={f.resolved ? `Reopen “${text}”` : `Mark “${text}” fixed`}
+                onClick={() => onResolve(f.id, !f.resolved)}
+              />
+              <Link
+                href={feedbackHref(projectId, f.id)}
+                className={cn("min-w-0 flex-1 truncate text-sm outline-none after:absolute after:inset-0 after:rounded-row focus-visible:underline", f.resolved && "text-muted-foreground line-through decoration-foreground/30")}
+              >
+                {text}
+              </Link>
+              {f.author && <span className="max-w-20 shrink-0 truncate text-xs text-muted-foreground">{f.author.name.split(" ")[0]}</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+// New task: the same panel before the task exists. Nothing is saved until Enter or "Add task".
+export function Draft({ preset, projects, members, meId }: Lists & { preset: string }) {
+  const draft = useTaskDraft(blankTask(readDraft(preset), meId, projects), { projects, members, meId })
+  const body = useRef<Editor>(null)
+  const addRef = useRef<HTMLInputElement>(null)
+  const create = () =>
+    draft.create(body.current && !body.current.isEmpty ? body.current.getMarkdown() : "", (id) =>
+      setSearchParams({ new: null, task: id }, { replace: true })
+    )
+
+  if (projects.length === 0)
+    return (
+      <div className="flex flex-col gap-3">
+        <Head start="New task" />
+        <div className="rounded-card bg-muted/60 px-5 py-6 text-sm text-muted-foreground">Tasks live inside a project. Create a project first.</div>
+      </div>
+    )
+
+  return (
+    <div
+      className="flex flex-col gap-3"
+      onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && (e.preventDefault(), create())}
+    >
+      <Head start="New task" />
+      <div className="px-2">
+        <EditableTitle value="" onSave={() => {}} onDraft={draft.onTitle} onEnter={create} className={TITLE} />
+        <CaptureHint captured={draft.captured} projects={projects} members={members} />
+      </div>
+      <SideSection label="Task">
+        <TaskFields task={draft.task} projects={projects} members={members} save={draft.save} />
+      </SideSection>
+      <div className="px-2">
+        <RichText
+          aria-label="Description"
+          placeholder="Add details, or type / for headings, checklists and images…"
+          onImage={uploadTo}
+          onReady={(e) => (body.current = e)}
+          contentClassName="min-h-20 text-sm"
+        />
+        <Subtasks taskId="" projectId={draft.task.projectId} subtasks={draft.subtasks} addRef={addRef} onAdd={draft.addSubtask} />
+      </div>
+      <Button type="button" onClick={create} disabled={draft.creating} className="h-11 gap-2 rounded-full transition-[background-color,scale] active:scale-95">
+        {draft.creating ? "Adding…" : "Add task"}
+        {!draft.creating && <ArrowUpIcon className="size-4" />}
+      </Button>
+    </div>
+  )
+}

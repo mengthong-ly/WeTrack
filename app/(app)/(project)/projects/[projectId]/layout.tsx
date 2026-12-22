@@ -39,7 +39,7 @@ async function Head({ projectId }: { projectId: Promise<string> }) {
   if (!project) notFound()
   return (
     <ProjectSidebarHead
-      project={{ id: project.id, name: project.name, color: project.color, logo: project.logoId && attachmentSrc(project.logoId) }}
+      project={{ id: project.id, name: project.name, color: project.color, icon: project.icon, logo: project.logoId && attachmentSrc(project.logoId) }}
       archived={project.archived}
     />
   )

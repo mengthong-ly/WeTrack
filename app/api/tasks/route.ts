@@ -12,6 +12,6 @@ export async function GET(req: Request) {
   const search = new URL(req.url).searchParams
   const p = readParams(search, me.user.id)
   const today = todayISO()
-  const { rows, total } = await pageTasks(me.orgId, p, today, pageOffset(p.page), PAGE_SIZE)
-  return Response.json({ rows: rows.map((t) => toBrowserTask(t, today)), total }, { headers: { "Cache-Control": "private, no-store" } })
+  const { rows, counts, total } = await pageTasks(me.orgId, p, today, pageOffset(p.page), PAGE_SIZE)
+  return Response.json({ rows: rows.map((t) => toBrowserTask(t, today)), counts, total }, { headers: { "Cache-Control": "private, no-store" } })
 }

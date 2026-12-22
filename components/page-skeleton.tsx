@@ -88,6 +88,20 @@ export function TableSkeleton() {
   )
 }
 
+/** Home (/): the hero, then a row of project cards. */
+export function HomeSkeleton() {
+  return (
+    <div className={cn("flex flex-col gap-8", appear)} role="status" aria-label="Loading">
+      <Skeleton className={cn("h-72 rounded-tile bg-card/70", bone)} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className={cn("h-56 rounded-tile bg-card/70", bone)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** A focus page (task, New task, Give feedback): the breadcrumb, the document and the side panel. `data-focus` hides the
  *  app header and rail as the page itself does, so moving between tasks never brings them back for a moment.
  *  `contents` adds the task family outline's column (wide screens), there when you move between sub-tasks. */

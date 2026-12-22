@@ -19,7 +19,7 @@ export default async function EditProjectPage({ params }: PageProps<"/projects/[
     <Reveal>
       <ProjectForm
         links={links.map(({ kind, title, url }) => ({ kind, title, url }))}
-        project={{ id: project.id, name: project.name, description: project.description, color: project.color, logo: project.logoId && attachmentSrc(project.logoId) }}
+        project={{ id: project.id, name: project.name, description: project.description, color: project.color, icon: project.icon, logo: project.logoId && attachmentSrc(project.logoId) }}
       />
     </Reveal>
   )

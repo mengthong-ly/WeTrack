@@ -1,10 +1,29 @@
-import { ArrowLeftIcon, ChevronRightIcon, FlagIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  CameraIcon,
+  ChevronRightIcon,
+  CodeIcon,
+  FlagIcon,
+  FolderIcon,
+  GemIcon,
+  GlobeIcon,
+  MegaphoneIcon,
+  PackageIcon,
+  PenToolIcon,
+  RocketIcon,
+  ShoppingCartIcon,
+  SmartphoneIcon,
+  StoreIcon,
+  WebhookIcon,
+  type LucideIcon,
+} from "lucide-react"
 import Link from "next/link"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import type { TaskPriority, TaskStatus } from "@/lib/db/enums"
 import { initials, PRIORITY, PROJECT_HEALTH, STATUS } from "@/lib/labels"
+import { type ProjectIconName, projectIconName } from "@/lib/project-icon"
 import type { ProjectHealth } from "@/lib/schedule"
 import { cn } from "@/lib/utils"
 
@@ -134,13 +153,16 @@ export function LabelTag({ label, className }: { label: { name: string; color: s
   )
 }
 
-// A project's logo (sized by `className`) when it has one, otherwise its dot.
-export function ProjectMark({ color, logo, className }: { color: string; logo: string | null; className?: string }) {
-  if (!logo) return <ProjectDot color={color} className="size-2.5" />
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- private, cookie-guarded image; next/image can't fetch it
-    <img src={logo} alt="" className={cn("shrink-0 rounded-full bg-card object-contain ring-1 ring-foreground/5", className)} />
-  )
+const PROJECT_ICON_GLYPHS: Record<ProjectIconName, LucideIcon> = {
+  folder: FolderIcon, cart: ShoppingCartIcon, phone: SmartphoneIcon, webhook: WebhookIcon, design: PenToolIcon,
+  rocket: RocketIcon, package: PackageIcon, globe: GlobeIcon, megaphone: MegaphoneIcon, code: CodeIcon,
+  camera: CameraIcon, store: StoreIcon, gem: GemIcon,
+}
+
+// A project's line icon, the same wherever it's listed: the one picked on its form, else one from its id.
+export function ProjectIcon({ id, icon, className }: { id: string; icon: string | null; className?: string }) {
+  const Glyph = PROJECT_ICON_GLYPHS[projectIconName({ id, icon })]
+  return <Glyph aria-hidden className={cn("size-4 shrink-0", className)} />
 }
 
 export function HealthBadge({ health, className }: { health: ProjectHealth; className?: string }) {

@@ -22,6 +22,7 @@ export default async function ArchivePage() {
             id: p.id,
             name: p.name,
             color: p.color,
+            icon: p.icon,
             logo: p.logoId && attachmentSrc(p.logoId),
             tasks: counts.get(p.id) ?? 0,
           }))}
