@@ -3,11 +3,12 @@ import { Suspense } from "react"
 import { AppHeader, ProjectSwitcher, SwitcherSkeleton } from "@/components/app-sidebar"
 import { Inbox } from "@/components/inbox"
 import { MeetingBanner } from "@/components/meeting-banner"
+import { TaskPanel } from "@/components/task-panel"
 import { HeaderToolsSkeleton } from "@/components/page-skeleton"
 import { SidebarInset } from "@/components/ui/sidebar"
 import { UserMenu } from "@/components/user-menu"
 import { hasCalendar } from "@/lib/google"
-import { bannerMeetings, getProject, inbox, listProjects, upcomingMeetings } from "@/lib/queries"
+import { bannerMeetings, getProject, inbox, listMembers, listProjects, upcomingMeetings } from "@/lib/queries"
 import { requireMember } from "@/lib/session"
 import { attachmentSrc } from "@/lib/utils"
 
@@ -43,6 +44,10 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
           {children}
         </div>
       </SidebarInset>
+      {/* Beside the page card, not inside it: a column of its own when the URL asks for one. */}
+      <Suspense>
+        <Panel />
+      </Suspense>
     </>
   )
 }
@@ -79,6 +84,19 @@ async function Switcher({ projectId }: { projectId?: Promise<string> }) {
       team={me.orgName}
       current={current}
       projects={projects.map(({ id, name, color, logoId }) => ({ id, name, color, logo: logoId && attachmentSrc(logoId) }))}
+    />
+  )
+}
+
+// The lists are new arrays on every server render, which is how the panel knows to refetch.
+async function Panel() {
+  const me = await requireMember()
+  const [projects, members] = await Promise.all([listProjects(me.orgId), listMembers(me.orgId)])
+  return (
+    <TaskPanel
+      projects={projects.map(({ id, name, color }) => ({ id, name, color }))}
+      members={members.map(({ id, name, image }) => ({ id, name, image }))}
+      meId={me.user.id}
     />
   )
 }

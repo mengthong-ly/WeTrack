@@ -22,6 +22,7 @@ import { SendIcon } from "@/components/animate-ui/icons/send"
 import { UsersIcon } from "@/components/animate-ui/icons/users"
 import { ProjectDot } from "@/components/bits"
 import { NEW_TASK_EVENT, SEARCH_EVENT, type NewTaskPreset } from "@/components/command-menu"
+import { openDraft } from "@/components/detail-panel"
 import { Button } from "@/components/coss/button"
 import { Kbd as CossKbd, KbdGroup } from "@/components/coss/kbd"
 import { Menu, MenuGroup, MenuGroupLabel, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } from "@/components/coss/menu"
@@ -45,7 +46,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { CREATE_PROJECT_HREF, feedbackHref, newTaskHref, projectHref, projectIdFromPath, tasksHref, updatesHref } from "@/lib/routes"
-import { cn, isTyping, whenIdle } from "@/lib/utils"
+import { cn, isTyping } from "@/lib/utils"
 
 // Each animate-ui icon types its own animations; here they only take a className and play from AnimateIcon.
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean }
@@ -297,7 +298,7 @@ export function AppHeader({ switcher, tools }: { switcher?: React.ReactNode; too
   return (
     <header
       data-app-header
-      className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4 md:rounded-t-xl"
+      className="@container sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:px-4 md:rounded-t-xl"
     >
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
@@ -321,8 +322,8 @@ function PageTitle() {
   if (!here) return null
   return (
     <>
-      <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center max-sm:hidden" />
-      <span className="truncate text-sm font-medium max-sm:hidden">{here.label}</span>
+      <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center @max-lg:hidden" />
+      <span className="truncate text-sm font-medium @max-lg:hidden">{here.label}</span>
     </>
   )
 }
@@ -345,8 +346,8 @@ export function ProjectSwitcher({ team, current, projects }: { team: string; cur
     <Menu>
       <MenuTrigger render={<Button variant="outline" className="min-w-0 max-w-full" />}>
         <FolderIcon />
-        <span className="truncate max-sm:hidden">{team}</span>
-        <span aria-hidden className="text-muted-foreground/60 max-sm:hidden">
+        <span className="truncate @max-lg:hidden">{team}</span>
+        <span aria-hidden className="text-muted-foreground/60 @max-lg:hidden">
           /
         </span>
         {here ? <ProjectDot color={here.color} className="size-1.5" /> : <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-foreground/30" />}
@@ -403,11 +404,11 @@ export function SearchButton() {
         variant="outline"
         onClick={() => window.dispatchEvent(new Event(SEARCH_EVENT))}
         aria-label="Search and commands"
-        className="justify-start font-normal text-muted-foreground max-sm:size-8 max-sm:px-0 sm:w-60 sm:pr-1.5"
+        className="justify-start font-normal text-muted-foreground @max-2xl:size-8 @max-2xl:px-0 @2xl:w-60 @2xl:pr-1.5"
       >
         <SearchIcon />
-        <span className="max-sm:hidden">Search…</span>
-        <KbdGroup className="ml-auto max-sm:hidden">
+        <span className="@max-2xl:hidden">Search…</span>
+        <KbdGroup className="ml-auto @max-2xl:hidden">
           <CossKbd>⌘</CossKbd>
           <CossKbd>K</CossKbd>
         </KbdGroup>
@@ -416,18 +417,19 @@ export function SearchButton() {
   )
 }
 
-// C anywhere, the sidebar's New task, NEW_TASK_EVENT from ⌘K or a panel: all open the New task page of the
-// preset's project or the one you're in. With neither (picking a project), you're asked to pick one first.
+// C anywhere, the sidebar's New task, NEW_TASK_EVENT from ⌘K or a list: all open a draft in the right panel, in the
+// preset's project or the one you're in; with neither, the draft asks. The 3D workspace keeps its own drawer page.
 export function NewTaskHost() {
   const router = useRouter()
   const pathname = usePathname()
   const here = projectIdFromPath(pathname)
   useEffect(() => {
     const open = (preset?: NewTaskPreset) => {
-      const projectId = preset?.projectId ?? here
+      const projectId = preset?.projectId ?? here ?? undefined
+      if (pathname !== "/workspace") return openDraft({ ...preset, projectId })
       if (projectId) return router.push(newTaskHref(projectId, preset))
       toast("Pick a project first", { description: "Tasks live inside a project." })
-      if (pathname !== "/projects") router.push("/projects")
+      router.push("/projects")
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() === "c" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target)) {
@@ -440,11 +442,9 @@ export function NewTaskHost() {
     const onNew = (e: Event) => open((e as CustomEvent<NewTaskPreset | null>).detail ?? undefined)
     window.addEventListener("keydown", onKey)
     window.addEventListener(NEW_TASK_EVENT, onNew)
-    const cancel = here ? whenIdle(() => router.prefetch(newTaskHref(here))) : () => {}
     return () => {
       window.removeEventListener("keydown", onKey)
       window.removeEventListener(NEW_TASK_EVENT, onNew)
-      cancel()
     }
   }, [router, here, pathname])
   return null
