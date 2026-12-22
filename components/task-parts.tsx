@@ -45,8 +45,9 @@ import { taskHref } from "@/lib/routes"
 import { useFeed } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
 
-// Tiptap loads after the page; until then read-only text shows as written.
-export const RichText = dynamic(() => import("@/components/rich-text").then((m) => m.RichText))
+// Tiptap loads after the page; until then read-only text shows as written. `loading` also
+// gives it its own Suspense boundary: without one, the first editor on a page hides everything up to the nearest one.
+export const RichText = dynamic(() => import("@/components/rich-text").then((m) => m.RichText), { loading: () => <div className="h-6" /> })
 
 // Local state that follows the server: an edit made elsewhere (the list, the panel) replaces what's shown.
 function useSynced<T>(value: T) {

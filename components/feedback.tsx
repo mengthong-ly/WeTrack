@@ -52,10 +52,9 @@ import { plainText, splitImages } from "@/lib/markdown"
 import { attachmentSrc, cn } from "@/lib/utils"
 import { feedbackHref, taskHref } from "@/lib/routes"
 
-// Tiptap loads after the page; until then read-only notes show as written.
-const RichText = dynamic(() =>
-  import("@/components/rich-text").then((m) => m.RichText)
-)
+// Tiptap loads after the page; until then read-only notes show as written. `loading` also
+// gives it its own Suspense boundary: without one, the first editor on a page hides everything up to the nearest one.
+const RichText = dynamic(() => import("@/components/rich-text").then((m) => m.RichText), { loading: () => <div className="h-6" /> })
 
 type Person = { id: string; name: string; image: string | null }
 export type FeedbackItem = {

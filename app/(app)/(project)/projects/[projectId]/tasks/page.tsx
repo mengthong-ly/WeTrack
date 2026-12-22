@@ -38,8 +38,10 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/pr
           today={today}
         />
       </Suspense>
-      {/* From xl it's in the right panel instead. */}
-      <ProjectAside projectId={projectId} className="rounded-xl bg-card p-3 shadow-sm xl:hidden" />
+      {/* From xl it's in the right panel instead, whose column `data-rest-panel` holds until it streams in. */}
+      <div data-rest-panel className="xl:hidden">
+        <ProjectAside projectId={projectId} className="rounded-xl bg-card p-3 shadow-sm" />
+      </div>
     </Reveal>
   )
 }

@@ -4,7 +4,7 @@ import { AppHeader, ProjectSwitcher, SwitcherSkeleton } from "@/components/app-s
 import { Inbox } from "@/components/inbox"
 import { MeetingBanner } from "@/components/meeting-banner"
 import { TaskPanel } from "@/components/task-panel"
-import { HeaderToolsSkeleton } from "@/components/page-skeleton"
+import { HeaderToolsSkeleton, PanelSkeleton } from "@/components/page-skeleton"
 import { ProjectAside } from "@/components/project-aside"
 import { SidebarInset } from "@/components/ui/sidebar"
 import { UserMenu } from "@/components/user-menu"
@@ -46,7 +46,7 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
         </div>
       </SidebarInset>
       {/* Beside the page card, not inside it: a column of its own when the URL asks for one. */}
-      <Suspense>
+      <Suspense fallback={<PanelSkeleton />}>
         <Panel projectId={projectId} />
       </Suspense>
     </>

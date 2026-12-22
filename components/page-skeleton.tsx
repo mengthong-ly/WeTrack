@@ -142,6 +142,25 @@ export function DetailSkeleton() {
   )
 }
 
+/** The right panel's column, before the panel streams in. Only from `xl` and beside a page marked `data-rest-panel` (a
+ *  project's Tasks), which keeps the column open with no task: so the page has its final width from the first paint.
+ *  Same box as `DetailPanel`. It asks the whole body because streamed HTML arrives outside <main> and is moved in. */
+export function PanelSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-88 shrink-0 flex-col gap-4 rounded-xl bg-card p-3 shadow-sm xl:in-[body:has([data-rest-panel])]:flex"
+    >
+      {["h-39", "h-13"].map((height) => (
+        <div key={height} className="flex flex-col gap-2">
+          <Skeleton className={cn("mx-2 mt-1 h-4 w-12 rounded-full bg-muted", bone)} />
+          <Skeleton className={cn("rounded-row bg-muted/60", height, bone)} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** The account button, before the signed-in data arrives. */
 export function HeaderToolsSkeleton() {
   return <span aria-hidden className="size-8 rounded-lg bg-muted" />
