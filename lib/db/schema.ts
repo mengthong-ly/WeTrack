@@ -126,6 +126,8 @@ export const task = pgTable(
     priority: taskPriority("priority").notNull().default("normal"),
     status: taskStatus("status").notNull().default("not_started"),
     progress: integer("progress").notNull().default(0),
+    // Its place in its status group once someone has dragged the group into order; null until then, and again when it changes group.
+    position: integer("position"),
     startDate: date("start_date"),
     deadline: date("deadline"),
     completedAt: timestamp("completed_at", { withTimezone: true }),

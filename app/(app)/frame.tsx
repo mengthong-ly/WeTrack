@@ -41,7 +41,7 @@ export function Frame({ sidebar, projectId, children }: { sidebar: React.ReactNo
         />
         {/* The one part that scrolls; the sidebar, header and right panel stay put. */}
         <div data-slot="content" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-16">
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8">
             <div className="relative z-10">
               <Suspense>
                 <Banner />

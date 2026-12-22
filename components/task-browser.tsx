@@ -123,7 +123,7 @@ export function TaskBrowser({
         icon={<ClipboardListIcon />}
         title="Tasks"
         count={total}
-        description={view === "table" ? "Everything in this project by status, overdue first, then by deadline." : "Everything in this project, overdue first, then by deadline."}
+        description={view === "table" ? "Grouped by status. Drag to reorder." : "Overdue first, then by deadline."}
         actions={
           <>
             <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
@@ -187,7 +187,7 @@ export function TaskBrowser({
       >
       {view === "table" || rows.length === 0 ? (
         <DataFrame id={FRAME} title={FRAME_TITLE[status]} total={total} pending={pending} footer={total > 0 && pagination}>
-          {rows.length ? <TaskTable tasks={rows} counts={counts} searching={!!params.q} members={members} inProject={inProject} sort={params} selectedId={taskId} compact={compact} /> : empty}
+          {rows.length ? <TaskTable tasks={rows} counts={counts} searching={!!params.q} members={members} inProject={inProject} sort={params} doneTab={status === "done"} selectedId={taskId} compact={compact} /> : empty}
         </DataFrame>
       ) : (
         // The other views show the same page of rows their own way, with the same pagination under them.

@@ -54,10 +54,11 @@ import { isPushEndpoint } from "@/lib/notifications"
 import { notify } from "@/lib/notify"
 import { assigneesAfterMove } from "@/lib/project-people"
 import { PROJECT_ICONS } from "@/lib/project-icon"
-import { listSubtasks, projectMemberIds } from "@/lib/queries"
+import { groupTaskIds, listSubtasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { getSession, requireMember } from "@/lib/session"
 import { parseHex } from "@/lib/task-labels"
+import { moveBetween } from "@/lib/task-order"
 import { taskFields, taskPatch } from "@/lib/task-schema"
 import { toBrowserTask } from "@/lib/task-view"
 import { hashShareToken, newShareToken } from "@/lib/share"
@@ -573,7 +574,7 @@ export async function updateTask(taskId: string, patch: z.input<typeof taskPatch
         : null
   await db
     .update(task)
-    .set({ ...fields, ...(who.ids && { assigneeId: who.ids[0] ?? null }), ...(completedAt !== undefined && { completedAt }) })
+    .set({ ...fields, ...(who.ids && { assigneeId: who.ids[0] ?? null }), ...(completedAt !== undefined && { completedAt }), ...((completedAt !== undefined || moving) && { position: null }) })
     .where(eq(task.id, taskId))
   if (who.ids) await setTaskAssignees(taskId, who.ids)
   await touchSeen(me.user.id, [taskId])
@@ -612,6 +613,23 @@ export async function updateTask(taskId: string, patch: z.input<typeof taskPatch
   if (data.deadline !== undefined && data.deadline !== before.deadline)
     await notify({ ...notice, kind: "deadline_changed", to: watchers, data: { from: before.deadline, to: data.deadline } })
   await audit(me, "task.update", { projectId: ctx.projectId, targetId: taskId, label: data.title ?? before.title, data: { changed: Object.keys(data) } })
+  refresh()
+  return {}
+}
+
+const taskSpot = z.object({ after: z.string().nullable(), before: z.string().nullable(), doneTab: z.boolean() })
+
+// Puts a task between two others of its status group, for everyone. `doneTab`: dragged on the Completed tab, whose
+// tasks start in another order. Not an edit of the task, so updated_at, the activity and notifications stay as they are.
+// ponytail: renumbers the whole group on every drop; fractional positions if a group ever gets to thousands.
+export async function moveTask(taskId: string, spot: z.input<typeof taskSpot>): Promise<Result> {
+  const me = await requireMember()
+  const parsed = taskSpot.safeParse(spot)
+  const t = await ownTask(me.orgId, taskId)
+  if (!parsed.success || !t || t.parentId) return { error: "Task not found." }
+  const ids = moveBetween(await groupTaskIds(t, todayISO(), parsed.data.doneTab), taskId, parsed.data)
+  if (!ids) return { error: "The list has changed. Try again." }
+  await db.execute(sql`update task set position = o.n from unnest(${sql.param(ids)}::text[]) with ordinality as o(id, n) where task.id = o.id`)
   refresh()
   return {}
 }

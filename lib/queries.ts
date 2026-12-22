@@ -199,8 +199,35 @@ const by = (expr: SQL | AnyColumn, dir: SortDir) => sql`${expr} ${sql.raw(dir)} 
 // `%term%` for ilike, with the user's own % _ \\ matched literally.
 const contains = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+type TaskColumns = Pick<typeof task, "id" | "status" | "priority" | "deadline" | "completedAt" | "position">
+
+// Overdue, then by deadline, then undated, then work finished before today; the Completed tab by when it was done.
+const usualOrder = (t: TaskColumns, today: string, done: boolean) =>
+  done
+    ? [sql`${t.completedAt} desc nulls last`, asc(t.id)]
+    : [
+        sql`case when ${t.deadline} is null then 2 when ${t.deadline} >= ${today} then 1 when ${t.status} = 'completed' then 3 else 0 end`,
+        sql`case when ${t.deadline} < ${today} and ${t.status} = 'completed' then ${t.deadline} end desc nulls last`,
+        asc(t.deadline),
+        sql`case ${t.priority} when 'urgent' then 0 when 'normal' then 1 else 2 end`,
+        asc(t.id),
+      ]
+
+// Inside a status group: the order people dragged it into, tasks that joined since on top, in the usual order.
+const groupOrder = (t: TaskColumns, today: string, done: boolean) => [sql`${t.position} asc nulls first`, ...usualOrder(t, today, done)]
+
+// Every task in one status group of a project, in the order the table shows them.
+export async function groupTaskIds(t: { projectId: string; status: TaskStatus }, today: string, done: boolean) {
+  const rows = await db.query.task.findMany({
+    columns: { id: true },
+    where: and(eq(task.projectId, t.projectId), eq(task.status, t.status), isNull(task.parentId)),
+    orderBy: (cols) => groupOrder(cols, today, done),
+  })
+  return rows.map((r) => r.id)
+}
+
 // One page of the Tasks page (top-level tasks), filtered and ordered in the database. A ?sort= column orders by it;
-// otherwise the order matches the Date view (the table puts status first, for its groups): overdue, then by deadline, then undated, then work finished before
+// otherwise the order matches the Date view (the table puts status first, for its groups, and then their hand-made order): overdue, then by deadline, then undated, then work finished before
 // today (newest first), and the Completed tab goes by when it was done.
 // ponytail: offset paging, so a task added while you page can repeat (the client drops repeats by id). Keyset
 // paging on (rank, deadline, priority, id) if lists get busy enough for that to matter.
@@ -241,19 +268,10 @@ export async function pageTasks(orgId: string, p: TaskParams, today: string, off
       extras: (t, { sql }) => ({ body: sql<string | null>`substr(${t.description}, 1, 1200)`.as("body") }),
       where,
       with: taskWith,
-      orderBy: (t, { asc }) => {
+      orderBy: (t) => {
         const statusRank = (order: readonly TaskStatus[]) =>
           sql`case ${t.status} ${sql.join(order.map((x, i) => sql`when ${x} then ${i}`), sql` `)} end`
-        const usual =
-          p.status === "done"
-            ? [sql`${t.completedAt} desc nulls last`, asc(t.id)]
-            : [
-                sql`case when ${t.deadline} is null then 2 when ${t.deadline} >= ${today} then 1 when ${t.status} = 'completed' then 3 else 0 end`,
-                sql`case when ${t.deadline} < ${today} and ${t.status} = 'completed' then ${t.deadline} end desc nulls last`,
-                asc(t.deadline),
-                sql`case ${t.priority} when 'urgent' then 0 when 'normal' then 1 else 2 end`,
-                asc(t.id),
-              ]
+        const usual = p.view === "table" ? groupOrder(t, today, p.status === "done") : usualOrder(t, today, p.status === "done")
         // Sorting by status orders the groups themselves; inside them the usual order holds.
         if (p.sort === "status") return [by(statusRank(TASK_STATUSES), p.dir), ...usual]
         const inside = p.sort
