@@ -26,7 +26,12 @@ add more with `pnpm dlx shadcn@latest add @animate-ui/icons-<name>`), lucide ico
 4. **Generous space, few things per screen.** Prefer one clear section over many dense ones.
 5. **Motion explains change.** Things rise in, reorder smoothly and count up. Motion never
    decorates or slows the user down.
-6. **Edit in place.** Values are changed where they're shown (inline selects, save on blur). There are
+6. **One action in sight.** A surface shows its main action as a button (Add task, Add). What is done now and
+   then (copy a link, open, meet, give feedback, delete) sits in a "…" `DropdownMenu`, the destructive item last,
+   under a separator. Never a standing "Actions" list.
+   A project's Tasks page follows it for its controls too: search, one `TaskViewMenu` (view, status, assignee;
+   its label names the filters that are on) and Add task. Other list pages still use the toolbar.
+7. **Edit in place.** Values are changed where they're shown (inline selects, save on blur). There are
    no separate "edit" screens. The one exception is the 3D workspace, where a thing's drawer is a calm
    summary and every change opens as a **nested drawer** on top (see `Layer` in §4).
 
@@ -207,9 +212,10 @@ across the switch. URLs come from `lib/routes.ts` (`projectHref`, `tasksHref`, `
   stays Tasks; a task or a point goes to its list), then on the right the **search** (coss outline `Button`, `sm:w-60`,
   "Search…", a `KbdGroup` of separate ⌘ and K keys; an icon button on phones; fires `SEARCH_EVENT`) and the **bell**
   (`Inbox`, `size-8 rounded-lg` ghost).
-- **New task needs a project.** `NewTaskHost` opens `newTaskHref(preset.projectId ?? the project you're in)`. With
-  neither (C, or a workspace panel's New task, while picking a project) it shows "Pick a project first" and goes to
-  `/projects`. ⌘K lists the project's pages and actions only while you're in one.
+- **New task needs a project.** `NewTaskHost` opens a draft in the right panel (§4 "Right panel") in the preset's
+  project or the one you're in; with neither, the draft's Project field asks. The 3D workspace is the exception: it
+  opens its drawer page, and without a project shows "Pick a project first" and goes to `/projects`. ⌘K lists the
+  project's pages and actions only while you're in one.
 - **The picker** (`/projects`): a **data table page** (§4): `PageHead` "Projects *n*" with Home's greeting and your-work
   line as its description and **New project**; filter tabs All / With your work / Overdue, search; the table (`ProjectTable`,
   `components/project-table.tsx`): mark + name (the row steps into the project) with a "done · yours" line, health dot,
@@ -250,7 +256,7 @@ Read-only pages (`/r/[token]`) have no sidebar and show a "Read-only" pill in th
 | Long-form text (descriptions, comments, feedback) | `RichText` (Tiptap; stores **Markdown**; `name` for forms, `onBlur` for inline edit, `onSubmit` for ⌘/Ctrl + Enter, `onReady` hands over the editor, `editable={false}` to show saved text, which renders as written until Tiptap loads). Blocks: text, headings 1–3 (`# `, `## `, `### `; sized `text-3xl` / `text-2xl` `font-light` / `text-lg`, never bold), bulleted / numbered list, checklist (`- [ ]`, the round checkbox), quote, code block, divider, image. Images (paste, drop or the Image block) need `onImage(blob) → src`: `uploadTo` (`lib/image.ts`) stores them as an `attachment` (`lib/storage.ts`: a private Cloudflare R2 bucket when `R2_*` is set, otherwise the row), served to the workspace only from `/api/attachments/[id]`. No toolbar, see **Editor chrome**. Always load it with `next/dynamic`. Content styles: `.rich` in `globals.css` | `components/rich-text.tsx` |
 | Focus page layout (task, New task, Give feedback) | `FocusLayout` (`title`, `side`, `tabs?`, `contents?`, children): the document in the middle, an optional sticky `contents` column on the left (`w-56`, from a `@6xl` container) and a sticky side panel on the right (`@4xl` container: `w-72 rounded-panel bg-card p-2 shadow-sm`, its own scroll when taller than the screen), **open by default**. The panel holds the page's fields as a `SideSection` (small muted label over a `rounded-row bg-muted/60 p-1` group) of `SideProp` rows (`min-h-11`: muted icon + `w-16` label, then a ghost `Pick`, flush and `hover:bg-card`, a date input or a plain value), then the **Text** settings: three font tiles (Sans / Serif / Mono, "Aa" in each, `h-18 rounded-row bg-muted/60`, pressed = `bg-foreground text-background`), tick rulers for font size (13–22px), line spacing (1.2–2.2) and editor width (50–100%) (a native range input under `rounded-row bg-muted/60` ticks; the current tick full height, the rest `scale-y-50 bg-foreground/20`), a `PillTabs` Text / Markdown switch (Markdown shows the source in a plain textarea that writes back to the editor) and a Reset link once anything differs. `PanelToggle` (a `RoundButton` with `PanelRightIcon`) in the page header hides the panel. Narrow (phones, the workspace sheet) the main column and panel turn `contents` and stack as title, fields, document, text settings, each part its own `bg-card` panel; the toggle then hides only the text settings. The body `RichText` goes in an `EditorSheet` (`rounded-panel bg-card p-5 shadow-sm`), the only place text settings apply (CSS `[data-tuned]` in `globals.css`), never comments or read-only notes. With `tabs`, the panel opens on `PillTabs` across its top (Info = `side`, Style = the text settings, then the page's own, e.g. Comments) whose content swaps without animating, and narrow it follows the document as one card. A page that draws its own document sheet wraps the `RichText` in `Tuned` instead of `EditorSheet`. Settings are per browser (`wetrack:editor` in localStorage) | `components/editor-tools.tsx` |
 | Markdown → preview line | `plainText()` (used by `toCard`) | `lib/markdown.ts` |
-| One date in a side panel (task Deadline / Start) | shadcn date picker: `PopoverTrigger` rendered as a ghost `Button` (`h-9 rounded-full`, flush with the `Pick`s, `hover:bg-card`, "Pick a date" muted when empty) + a single-mode `Calendar` in `PopoverContent` (`rounded-tile p-3`); a round X clears it; closes on pick | `DateInput` in `components/task-detail.tsx` |
+| One date in a side panel (task Deadline / Start) | shadcn date picker: `PopoverTrigger` rendered as a ghost `Button` (`h-9 rounded-full`, flush with the `Pick`s, `hover:bg-card`, "Pick a date" muted when empty) + a single-mode `Calendar` in `PopoverContent` (`rounded-tile p-3`); a round X clears it; closes on pick | `DateInput` in `components/task-parts.tsx` |
 | Calendar / popover primitives | `Calendar` (react-day-picker), `Popover` | `components/ui` |
 | Priority flag chip | `PriorityChip` | `components/bits.tsx` |
 | Status as coloured text | `StatusText` | `components/bits.tsx` |
@@ -263,6 +269,7 @@ Read-only pages (`/r/[token]`) have no sidebar and show a "Read-only" pill in th
 | Tasks as documents (the Cards view) | `TaskGrid`: an auto-fill grid (`minmax(16rem,1fr)`, `gap-4`) of `h-80 rounded-tile bg-card p-5 shadow-sm` page-shaped cards that open the task: title, a thumbnail of the description (`MiniDoc`) fading out at the foot, then project, status, sub-tasks, deadline and avatar. The server passes the first 1200 characters of the description as `body` | `components/task-grid.tsx` |
 | Tasks grouped by priority (the Priority view) | `TaskPriorityTable`: collapsible priority groups, inline status and priority selects (a new priority moves the row to its group), an "Add task" row that prefills priority | `components/task-priority-table.tsx` |
 | Tasks as a data table (the default Tasks view) | `TaskTable`: one page of tasks in the server's order (overdue, then deadline); title (whole row opens the task) with a sub-task count, inline status and priority `Pick`s (optimistic), assignee, deadline in its health colour when due soon or late, and a ⋯ row menu (Open task, Delete task with `confirm()`) | `components/task-table.tsx` |
+| **Right panel** (a task or a new task beside the page) | `TaskPanel` inside `DetailPanel`, mounted once by `Frame`, so any page can open it. The URL says what's in it: `?task=<id>` or `?new=<preset>` (`openTask`, `openDraft`, `closePanel`; History API, so the list behind keeps its filters, page and scroll). Opening pushes, choosing another replaces, so one Back closes it. From `md` (tablets and up) its own column **outside the page card**, to its right: a `sticky top-2` full-height `rounded-xl bg-card p-3 shadow-sm` card (`w-80`, `w-88` from `lg`) with its own scroll, which the page card gives way to; below 1280px the sidebar folds to its rail while it is open. The task table drops priority and assignee (status too when very narrow) and marks the open row. On phones it is the `Layer` drawer. Top row: **previous / next** arrows at the left (the list on screen; disabled at the ends and for a task that isn't in it), parent task (a sub-task), the "…" `TaskMenu` (Copy link with the canonical task URL, Open full page, Give feedback, Schedule meeting, Delete task; `components/task-menu.tsx`), Close. Then the title (`text-lg`), Fields (`TaskFields`), description, Sub-tasks, Feedback (only when there are points; round check marks one fixed), Comments. A draft is the same shape and saves only on Enter in the title, ⌘/Ctrl + Enter or "Add task"; closing it discards it. Edits save in place and the list updates; edits in the list refetch the panel. **Keys**: Enter on a row opens, Esc closes and returns focus to the row, J / K move down and up the list (ignored while typing or with a menu open). **Motion**: opened by pointer, the column widens (280ms, `[0.32, 0.72, 0, 1]`) while the card slides 16px and fades in (280ms, `[0.23, 1, 0.32, 1]`), another task crossfades (120ms), closing is quicker (200ms width, 140ms fade); by keyboard, none; reduced motion, opacity only. A list opts in with `data-task-list` on its wrapper | `components/task-panel.tsx`, `components/detail-panel.tsx`, `components/task-parts.tsx` |
 | Side panel over the page | `Sheet` (shadcn, Base UI dialog), `bg-card`, `sm:rounded-l-tile`, `sm:max-w-md` | `components/ui/sheet.tsx` |
 | Workspace drawers (nested) | `Layer` on the shadcn `Drawer` (Base UI): a right `rounded-l-tile` card from `sm`, a bottom `rounded-t-tile` sheet with a swipe handle below it; one width (`32rem`) for every drawer so the one behind always peeks out. A `Layer` rendered inside another nests: the one behind shrinks and steps back (shadcn's stack), Esc and swipe close the front one first. Uncontrolled with `trigger`, or `open` / `onOpenChange`. `LayerHead` (optional `size-11` mark, `text-2xl font-light` title, a muted facts line, round Close), `LayerBody` (the one scroll area, `px-6 pb-6`), `Rows` + `Row` (a `rounded-panel bg-muted/60 p-1` group of `h-12 rounded-row` rows: muted icon, label, meta, chevron when it opens a drawer). Routed drawers (`RouteDrawer`: a task, New task, Client updates) live in the `@panel` slot, outside the workspace's tree, so the workspace drawer under one gets `behind` and stacks the same way and ignores close until the front one goes. A routed drawer slides in on arrival (it mounts closed: Base UI skips the animation for a drawer that mounts open), swaps in place when it replaces another (a sub-task, a new task once added), is full height on phones so the sheet doesn't jump as its content streams in, and slides out before going back. Inside one, close with `useCloseRoute()` (TaskDetail's Back and Delete), never a bare `router.back()`, which hides it without the slide | `components/workspace-drawer.tsx` |
 | Tasks page params, date groups | `readParams()`, `paramsKey()`, `groupByDate()` | `lib/task-views.ts` |
@@ -322,8 +329,8 @@ Recurring one-offs to copy, not reinvent:
   due), a `h-px bg-foreground/5` rule, the description (`Tuned` `RichText`), then **Sub-tasks** (`text-lg`, "1/2 done"):
   `rounded-row bg-muted/60` rows with a round checkbox, the title as a stretched link, children count, status, deadline
   and avatar, and a dashed "Add a sub-task and press Enter" field. Right, the tabbed panel: **Info** (Task fields,
-  Actions as `SideAction` rows (`h-10 rounded-row`, `editor-tools.tsx`) — Add sub-task, Give feedback, Schedule meeting, a destructive Delete task with
-  `confirm()` — Meetings when there are any, and "Created …"), **Style**, **Comments**.
+  Meetings when there are any, and "Created …"), **Style**, **Comments**. Give feedback, Schedule meeting and Delete task
+  (with `confirm()`) are in the `TaskMenu` beside `PanelToggle`, at the top right.
 - **Member multi-pick** (properties panel): ghost trigger listing first names ("Me, Dara, Sok", truncated), opening a
   `Popover` (`rounded-panel p-1.5 w-64`) of `h-10 rounded-row` rows: `UserAvatar` + name + `size-5` round checkbox on the
   right. Rows are `role="checkbox"` buttons with `aria-checked`; the popover stays open while you tick (see `NewMeetingDialog`).
@@ -398,18 +405,17 @@ Recurring one-offs to copy, not reinvent:
   workspace pulses while it saves, then a toast says what moved ("Moved to Review", "Assigned to Dara")
   with an **Undo** action, because the change happens far from any list.
 - **Optimistic toggles** (`useOptimistic`) for checkboxes and sub-tasks. The server result reconciles.
-- **Shortcuts**: **C** new task, **⌘/Ctrl + K** command menu, **/** focuses task search, **Esc** clears it.
+- **Shortcuts**: **J / K / Enter / Esc** work the task list and its panel; **C** new task, **⌘/Ctrl + K** command menu, **/** focuses task search, **Esc** clears it.
   Single-key shortcuts ignore key presses in fields (`isTyping` in `lib/utils.ts`).
 - **Tasks views**: `?view=table|cards|date|priority` (table is the default, so it's left out of the URL; old `board` and
   `calendar` links open the table) and `?status=open|active|done|all` (all is the default), sorted by `?sort=` and paged by
   `?page=`. Every view shows the same page of rows: Cards as `TaskGrid`, Date grouped by `groupByDate()`, Priority as
   `TaskPriorityTable`, with the same pagination under them. Old `?view=<status>`, `?view=mine` and `?layout=board` links
   still work.
-- **Create** a task or feedback on a **document page**, not a dialog: `/projects/<id>/tasks/new` (`TaskDetail draft`, the
-  task page before it exists) and `/projects/<id>/feedback/new`. **C**, the sidebar's New task, ⌘K and panels fire
-  `NEW_TASK_EVENT`; `NewTaskHost` opens `newTaskHref(projectId, preset)` (`…/tasks/new?status=…&priority=…&assigneeId=…`) in
-  the preset's project or the one you're in (see §3). After adding, the new task's page replaces the form. In the
-  workspace it opens in a drawer (`@panel/(..)projects/[projectId]/tasks/new`). A project is created on its own **form page**, `/create` (`ProjectForm`, see Form page), and edited on `/projects/<id>/edit`. Meetings stay in a dialog.
+- **Create** a task in the **right panel** (a draft, §4) and feedback on a **document page**, not a dialog. The New task
+  page `/projects/<id>/tasks/new` (`TaskDetail draft`) stays for links and the workspace's drawer; the other page is `/projects/<id>/feedback/new`. **C**, the sidebar's New task, ⌘K and lists fire
+  `NEW_TASK_EVENT`; `NewTaskHost` opens the draft (see §3). After adding, the panel shows the new task. In the
+  workspace `newTaskHref` opens in a drawer (`@panel/(..)projects/[projectId]/tasks/new`). A project is created on its own **form page**, `/create` (`ProjectForm`, see Form page), and edited on `/projects/<id>/edit`. Meetings stay in a dialog.
 - **Destructive actions**: in a `DropdownMenu` (`variant="destructive"`), confirmed with `confirm()`. New work confirms with the
   shadcn `AlertDialog` instead (`components/ui/alert-dialog.tsx`, on Animate UI like `dialog`): `rounded-tile bg-card`, a
   `text-lg` question naming the thing ("Revoke *Work laptop*?"), one line on what happens, then `h-10 rounded-full` *Cancel*

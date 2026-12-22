@@ -2,31 +2,29 @@
 
 import { ClipboardListIcon, FlagIcon, LayoutGridIcon, ListIcon, PlusIcon, SearchXIcon, Table2Icon } from "lucide-react"
 import { motion } from "motion/react"
-import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 
 import { UserAvatar } from "@/components/bits"
 import { Button } from "@/components/coss/button"
+import { NEW_TASK_EVENT } from "@/components/command-menu"
 import {
   DataEmpty,
   DataFrame,
   DataPagination,
-  FilterPick,
-  FilterTabs,
   PageHead,
   SearchField,
   setSearchParams,
-  Toolbar,
-  ToolbarEnd,
   useClampPage,
 } from "@/components/data-table"
+import { openTask, useWide } from "@/components/detail-panel"
 import { spring } from "@/components/motion-bits"
 import { TaskList } from "@/components/task-card"
 import { type GridTask, TaskGrid } from "@/components/task-grid"
 import { TaskPriorityTable } from "@/components/task-priority-table"
 import { TaskTable } from "@/components/task-table"
+import { TaskViewMenu } from "@/components/task-view-menu"
 import type { MemberLite } from "@/lib/options"
-import { newTaskHref } from "@/lib/routes"
+import { taskIdFromHref } from "@/lib/panel"
 import { groupByDate, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
 import { type ListPage, useServerList } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
@@ -62,7 +60,12 @@ export function TaskBrowser({
   meId: string
   today: string
 }) {
-  const params = { ...readParams(useSearchParams(), meId), projectId }
+  const search = useSearchParams()
+  const taskId = search.get("task")
+  const wide = useWide()
+  // Beside the open panel the table has room for fewer columns.
+  const compact = wide && !!(taskId || search.get("new"))
+  const params = { ...readParams(search, meId), projectId }
   const { view, status, person, page } = params
   const { rows, total, pending } = useServerList(initial, paramsKey(params), "/api/tasks")
   useClampPage(page, total, rows.length, pending)
@@ -75,7 +78,7 @@ export function TaskBrowser({
   }
   const filtering = !!(params.q || person || status !== "all")
   const addTask = (
-    <Button render={<Link href={newTaskHref(projectId)} />}>
+    <Button onClick={() => window.dispatchEvent(new Event(NEW_TASK_EVENT))}>
       <PlusIcon />
       Add task
     </Button>
@@ -112,59 +115,57 @@ export function TaskBrowser({
         description="Everything in this project, overdue first, then by deadline."
         actions={
           <>
-            <FilterTabs
-              label="View"
-              value={view}
-              onChange={(v) => set({ view: v === "table" ? null : v })}
-              items={VIEWS.map(({ value, label, icon: Icon }) => ({
-                value,
-                label: (
-                  <>
-                    <Icon className="size-4" />
-                    <span className="sr-only md:not-sr-only">{label}</span>
-                  </>
-                ),
-              }))}
+            <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
+            <TaskViewMenu
+              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name)].filter(Boolean).join(", ")}
+              choices={[
+                {
+                  label: "View",
+                  value: view,
+                  onChange: (v) => set({ view: v === "table" ? null : v }),
+                  options: VIEWS.map(({ value, label, icon: Icon }) => ({ value, label: <><Icon />{label}</> })),
+                },
+                {
+                  label: "Status",
+                  value: status,
+                  onChange: (s) => set({ status: s === "all" ? null : s }),
+                  options: STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+                },
+                {
+                  label: "Assignee",
+                  value: person ?? EVERYONE,
+                  onChange: (v) => set({ person: v === EVERYONE ? null : v }),
+                  options: [
+                    { value: EVERYONE, label: "Everyone" },
+                    ...[...members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((m) => ({
+                      value: m.id,
+                      label: <><UserAvatar user={m} className="size-5 ring-0" />{m.id === meId ? "Me" : m.name}</>,
+                    })),
+                  ],
+                },
+              ]}
             />
             {addTask}
           </>
         }
       />
 
-      <Toolbar>
-        <FilterTabs
-          label="Status"
-          value={status}
-          onChange={(s) => set({ status: s === "all" ? null : s })}
-          items={STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
-        />
-        <ToolbarEnd>
-          <SearchField value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
-          <FilterPick
-            aria-label="Assignee"
-            value={person ?? EVERYONE}
-            onChange={(v) => set({ person: v === EVERYONE ? null : v })}
-            options={[
-              { value: EVERYONE, label: "Everyone" },
-              ...[...members]
-                .sort((a, b) => Number(b.id === meId) - Number(a.id === meId))
-                .map((m) => ({
-                  value: m.id,
-                  label: (
-                    <span className="flex items-center gap-2">
-                      <UserAvatar user={m} className="size-5 ring-0" />
-                      {m.id === meId ? "Me" : m.name}
-                    </span>
-                  ),
-                })),
-            ]}
-          />
-        </ToolbarEnd>
-      </Toolbar>
-
+      {/* A plain click on a task opens it in the panel; ⌘-click and the address still give the full page. */}
+      <div
+        data-task-list
+        className="@container flex flex-col gap-6"
+        onClickCapture={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          const link = (e.target as HTMLElement).closest("a[href]")
+          const id = link && taskIdFromHref(link.getAttribute("href") ?? "")
+          if (!id) return
+          e.preventDefault() // Next's Link sees this and doesn't navigate
+          openTask(id)
+        }}
+      >
       {view === "table" || rows.length === 0 ? (
         <DataFrame id={FRAME} title={FRAME_TITLE[status]} total={total} pending={pending} footer={total > 0 && pagination}>
-          {rows.length ? <TaskTable tasks={rows} members={members} sort={params} /> : empty}
+          {rows.length ? <TaskTable tasks={rows} members={members} sort={params} selectedId={taskId} compact={compact} /> : empty}
         </DataFrame>
       ) : (
         // The other views show the same page of rows their own way, with the same pagination under them.
@@ -181,6 +182,7 @@ export function TaskBrowser({
           <div className="px-1">{pagination}</div>
         </div>
       )}
+      </div>
     </>
   )
 }

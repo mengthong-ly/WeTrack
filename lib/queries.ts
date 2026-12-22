@@ -669,6 +669,17 @@ export const getFeedback = cache(async (me: Me, id: string) => {
   return f ? toFeedbackItem(me, f) : null
 })
 
+// A task's feedback points for its panel: open ones first, then newest.
+export async function taskFeedback(me: Me, taskId: string) {
+  const rows = await db.query.feedback.findMany({
+    where: and(eq(feedback.organizationId, me.orgId), eq(feedback.taskId, taskId)),
+    with: FEEDBACK_WITH,
+    orderBy: [desc(feedback.createdAt), desc(feedback.id)],
+    limit: 50,
+  })
+  return rows.map((f) => toFeedbackItem(me, f)).sort((a, b) => Number(a.resolved) - Number(b.resolved))
+}
+
 const FEEDBACK_WITH = {
   task: { columns: { id: true, title: true }, with: { project: { columns: { name: true, color: true } } } },
   author: { columns: { id: true, name: true, image: true } },

@@ -2,7 +2,7 @@
 
 import { ChevronRightIcon, FlagIcon, ListTreeIcon, MoreHorizontalIcon, PenLineIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
-import { useOptimistic, useState, useTransition } from "react"
+import { useEffect, useOptimistic, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { deleteTask, loadSubtasks, updateTask } from "@/app/actions"
@@ -53,15 +53,29 @@ const trunk = (level: number) => BASE + (level - 1) * INDENT + INDENT / 2
 // One page of tasks, in the server's order (a sorted column, or overdue first then by deadline). The whole row opens the task; status,
 // priority and assignees change in place (optimistic, the server reconciles). A task with sub-tasks has an arrow that opens
 // them underneath, any depth. Narrow screens scroll the table, never the page.
-export function TaskTable({ tasks, members, sort }: { tasks: BrowserTask[]; members: MemberLite[]; sort: Sort<TaskSort> }) {
+export function TaskTable({
+  tasks,
+  members,
+  sort,
+  selectedId,
+  compact = false,
+}: {
+  tasks: BrowserTask[]
+  members: MemberLite[]
+  sort: Sort<TaskSort>
+  /** The task open in the panel. */
+  selectedId?: string | null
+  /** Beside the panel: no priority or assignee column, and no status either when very narrow. */
+  compact?: boolean
+}) {
   return (
-    <Table className="min-w-3xl table-fixed">
+    <Table className={cn("table-fixed", compact ? "[&_.extra]:hidden @max-xl:[&_.status]:hidden @max-md:[&_.count]:hidden" : "min-w-3xl")}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <SortHead column="title" label="Task" sort={sort} className="ps-5" />
-          <SortHead column="status" label="Status" sort={sort} className="w-40" />
-          <SortHead column="priority" label="Priority" sort={sort} className="w-32" />
-          <SortHead column="assignee" label="Assignee" sort={sort} className="w-48" />
+          <SortHead column="status" label="Status" sort={sort} className="status w-40" />
+          <SortHead column="priority" label="Priority" sort={sort} className="extra w-32" />
+          <SortHead column="assignee" label="Assignee" sort={sort} className="extra w-48" />
           <SortHead column="deadline" label="Deadline" sort={sort} className="w-28" />
           <TableHead className="w-14 pe-3">
             <span className="sr-only">Actions</span>
@@ -70,7 +84,7 @@ export function TaskTable({ tasks, members, sort }: { tasks: BrowserTask[]; memb
       </TableHeader>
       <TableBody>
         {tasks.map((t) => (
-          <Row key={t.id} task={t} members={members} />
+          <Row key={t.id} task={t} members={members} selectedId={selectedId} />
         ))}
       </TableBody>
     </Table>
@@ -85,7 +99,9 @@ function Row({
   last = false,
   onPatched,
   onRemoved,
+  selectedId,
 }: {
+  selectedId?: string | null
   task: BrowserTask
   members: MemberLite[]
   depth?: number
@@ -148,6 +164,18 @@ function Row({
     })
   }
 
+  // The sub-task rows are held here, so a later server render (an edit elsewhere) reloads them.
+  useEffect(() => {
+    if (!open) return
+    let stale = false
+    loadSubtasks(task.id).then((rows) => !stale && setKids(rows), () => {})
+    return () => {
+      stale = true
+    }
+    // Opening loads them in toggle(); this is only for a new `task`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task])
+
   async function toggle() {
     const next = !open
     setOpen(next)
@@ -165,7 +193,7 @@ function Row({
 
   return (
     <>
-      <TableRow className={cn("group", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
+      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
         <TableCell className="h-12" style={{ paddingLeft: BASE + depth * INDENT }}>
           {guides.map((more, i) => more && <span key={i} aria-hidden className="absolute inset-y-0 w-px bg-border" style={{ left: trunk(i + 1) }} />)}
           {depth > 0 && (
@@ -199,14 +227,14 @@ function Row({
               {t.title}
             </Link>
             {subtasks.total > 0 && (
-              <span className="tabular flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <span className="count tabular flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                 <ListTreeIcon className="size-3.5" />
                 {subtasks.done}/{subtasks.total}
               </span>
             )}
           </span>
         </TableCell>
-        <TableCell className="relative z-10 px-1">
+        <TableCell className="status relative z-10 px-1">
           <Pick
             aria-label={`Status of “${t.title}”`}
             variant="ghost"
@@ -216,7 +244,7 @@ function Row({
             options={STATUS_OPTIONS}
           />
         </TableCell>
-        <TableCell className="relative z-10 px-1">
+        <TableCell className="extra relative z-10 px-1">
           <Pick
             aria-label={`Priority of “${t.title}”`}
             variant="ghost"
@@ -226,7 +254,7 @@ function Row({
             options={PRIORITY_OPTIONS}
           />
         </TableCell>
-        <TableCell className="relative z-10 px-1">
+        <TableCell className="extra relative z-10 px-1">
           <AssigneePicker
             aria-label={`Assignees of “${t.title}”`}
             members={members}
@@ -265,6 +293,7 @@ function Row({
             task={k}
             members={members}
             depth={depth + 1}
+            selectedId={selectedId}
             guides={depth > 0 ? [...guides, !last] : guides}
             last={i === kids.length - 1}
             onPatched={(id, p) => setKids((list) => list && list.map((x) => (x.id === id ? { ...x, ...p } : x)))}

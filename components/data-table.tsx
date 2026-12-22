@@ -27,7 +27,8 @@ export function setSearchParams(updates: Record<string, string | null>, { replac
     if (v) q.set(k, v)
     else q.delete(k)
   }
-  if (!("page" in updates)) q.delete("page")
+  // Opening or closing the panel (?task=, ?new=) isn't a new filter, so the page stays.
+  if (!("page" in updates) && !("task" in updates)) q.delete("page")
   const s = q.toString()
   window.history[replace ? "replaceState" : "pushState"](null, "", s ? `?${s}` : window.location.pathname)
 }
@@ -81,7 +82,7 @@ export function PageHead({
         </div>
         <p className="max-w-2xl text-pretty text-muted-foreground">{description}</p>
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }
@@ -91,9 +92,10 @@ export function Toolbar({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2">{children}</div>
 }
 
-// The toolbar's right side (search, pickers): its own full row on phones, the space left beside the tabs from sm.
+// The toolbar's right side (search, pickers): its own full row on phones, and whenever less than 16rem is left
+// beside the tabs (the panel narrows the page).
 export function ToolbarEnd({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 grow basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">{children}</div>
+  return <div className="flex min-w-0 grow basis-full flex-wrap items-center justify-end gap-2 sm:basis-64">{children}</div>
 }
 
 export function FilterTabs<T extends string>({
