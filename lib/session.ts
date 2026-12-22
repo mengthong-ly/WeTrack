@@ -10,7 +10,12 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { member, organization } from "@/lib/db/schema"
 
-export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }))
+// Read-only: a page render can't set cookies, so a refresh here would push the session's expiry in
+// the database while the browser kept its old cookie, which then ran out (signed out 7 days after
+// sign-in). <SessionRefresh /> refreshes through /api/auth/get-session, which can set the cookie.
+export const getSession = cache(async () =>
+  auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } }),
+)
 
 // The cookie path: signed in + member of a workspace.
 // WeTrack is one workspace per team, so the user's first membership is the workspace.

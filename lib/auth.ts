@@ -1,3 +1,4 @@
+import { passkey } from "@better-auth/passkey"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { nextCookies } from "better-auth/next-js"
@@ -13,6 +14,8 @@ const google = process.env.GOOGLE_CLIENT_ID
   ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET! }
   : undefined
 
+const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3100"
+
 // Anyone can sign in: a 6-digit code goes to their email, and a first sign-in creates the account.
 // A new user then creates a workspace or joins one with its join code (app/(auth)/onboarding).
 // No passwords: accounts made with one before still sign in by code.
@@ -22,9 +25,14 @@ export const auth = betterAuth({
   // "Connect Google Calendar" links a Google account to the signed-in user. Its address may differ
   // from the WeTrack email (personal sign-up, work calendar); only a signed-in user can link.
   account: { accountLinking: { enabled: true, allowDifferentEmails: true } },
-  // Every page and action reads the session: a signed cookie copy saves the database lookup for
-  // 5 minutes. The cost: a session revoked elsewhere keeps working until the copy expires.
-  session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
+  session: {
+    // Stay signed in for 6 months after the last visit (sliding: each day you use it pushes it on,
+    // through <SessionRefresh />). Sets both the database expiry and the cookie's Max-Age.
+    expiresIn: 60 * 60 * 24 * 180,
+    // Every page and action reads the session: a signed cookie copy saves the database lookup for
+    // 5 minutes. The cost: a session revoked elsewhere keeps working until the copy expires.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
+  },
   // Home shows when you last signed in: keep this sign-in and the one before it.
   databaseHooks: {
     session: {
@@ -59,6 +67,13 @@ export const auth = betterAuth({
       async sendVerificationOTP({ email, otp }) {
         await sendEmail(email, `${otp} is your WeTrack code`, `Your WeTrack sign-in code is ${otp}. It expires in 5 minutes.\n\nIf you didn't try to sign in, ignore this email.`)
       },
+    }),
+    // Face ID / Touch ID / a security key, added from the user menu once signed in. Bound to this
+    // host: the plugin's rpID default is "localhost", which would fail anywhere else.
+    passkey({
+      rpID: new URL(appUrl).hostname,
+      rpName: "WeTrack",
+      origin: new URL(appUrl).origin,
     }),
     nextCookies(),
   ],

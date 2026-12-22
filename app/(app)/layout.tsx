@@ -4,6 +4,7 @@ import { NewTaskHost } from "@/components/app-sidebar"
 import { CommandMenu } from "@/components/command-menu"
 import { PushHost } from "@/components/inbox"
 import { NewMeetingDialog } from "@/components/new-meeting-dialog"
+import { SessionRefresh } from "@/components/session-refresh"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { hasCalendar } from "@/lib/google"
 import { listMembers, listProjects, taskIndex, toProjectLite } from "@/lib/queries"
@@ -26,6 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <NewTaskHost />
       </Suspense>
       <PushHost />
+      <SessionRefresh />
       <Suspense>
         <Dialogs />
       </Suspense>
