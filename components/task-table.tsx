@@ -1,11 +1,12 @@
 "use client"
 
-import { ChevronRightIcon, FlagIcon, ListTreeIcon, MoreHorizontalIcon, PenLineIcon, Trash2Icon } from "lucide-react"
+import { ChevronRightIcon, FlagIcon, GripVerticalIcon, ListTreeIcon, MoreHorizontalIcon, PenLineIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useOptimistic, useState, useTransition } from "react"
+import { flushSync } from "react-dom"
 import { toast } from "sonner"
 
-import { deleteTask, loadSubtasks, updateTask } from "@/app/actions"
+import { deleteTask, loadSubtasks, moveTask, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
 import { LabelTag, StatusIcon } from "@/components/bits"
 import { Button } from "@/components/coss/button"
@@ -13,6 +14,7 @@ import { Spinner } from "@/components/coss/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { SortHead } from "@/components/data-table"
 import { Pick } from "@/components/pick"
+import { dragRow } from "@/components/row-drag"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { BrowserTask } from "@/components/task-browser"
 import type { MemberLite } from "@/lib/options"
@@ -63,6 +65,7 @@ export function TaskTable({
   members,
   inProject,
   sort,
+  doneTab,
   selectedId,
   compact = false,
 }: {
@@ -74,6 +77,8 @@ export function TaskTable({
   /** Who tasks here can go to. */
   inProject: string[]
   sort: Sort<TaskSort>
+  /** Showing the Completed tab, whose tasks start in the order they were finished. */
+  doneTab: boolean
   /** The task open in the panel. */
   selectedId?: string | null
   /** Beside the panel: no priority or assignee column, and no status either when very narrow. */
@@ -81,8 +86,34 @@ export function TaskTable({
 }) {
   // Only the groups someone opened or closed; the rest follow startsOpen().
   const [toggled, setToggled] = useState<Partial<Record<TaskStatus, boolean>>>({})
-  const groups = groupByStatus(tasks)
+  // A group someone has just dragged into order, until the server's rows come back in it.
+  const [, start] = useTransition()
+  const [moved, setMoved] = useOptimistic({} as Partial<Record<TaskStatus, string[]>>, (s, p: Partial<Record<TaskStatus, string[]>>) => ({ ...s, ...p }))
+  const [said, setSaid] = useState("")
+  const groups = groupByStatus(tasks).map((g) => {
+    const order = moved[g.status]
+    return order ? { ...g, tasks: g.tasks.toSorted((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) } : g
+  })
+  // A column sort decides the order inside the groups, so there is nothing to drag then.
+  const byHand = !sort.sort || sort.sort === "status"
+
+  function move(status: TaskStatus, tasks: BrowserTask[], task: BrowserTask, to: number) {
+    if (to < 0 || to >= tasks.length) return
+    const ids = tasks.map((t) => t.id).filter((id) => id !== task.id).toSpliced(to, 0, task.id)
+    // At once, so the row can settle from where it was dropped and the handle keeps the focus.
+    flushSync(() => {
+      setSaid(`“${task.title}” is now ${to + 1} of ${tasks.length} in ${STATUS[status].label}`)
+      start(async () => {
+        setMoved({ [status]: ids })
+        const res = await moveTask(task.id, { after: ids[to - 1] ?? null, before: ids[to + 1] ?? null, doneTab })
+        if (res.error) toast.error(res.error)
+      })
+    })
+  }
+
   return (
+    <>
+    <p role="status" className="sr-only">{said}</p>
     <Table className={cn("table-fixed", compact ? "@max-4xl:[&_.extra]:hidden @max-xl:[&_.status]:hidden @max-md:[&_.count]:hidden" : "min-w-4xl")}>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
@@ -102,11 +133,56 @@ export function TaskTable({
           const open = toggled[status] ?? startsOpen(status, { only: groups.length === 1, searching })
           return [
             <GroupHead key={status} status={status} count={counts[status] ?? tasks.length} open={open} onToggle={() => setToggled((g) => ({ ...g, [status]: !open }))} />,
-            ...(open ? tasks.map((t) => <Row key={t.id} task={t} members={members} inProject={inProject} selectedId={selectedId} />) : []),
+            ...(open
+              ? tasks.map((t, i) => (
+                  <Row
+                    key={t.id}
+                    task={t}
+                    members={members}
+                    inProject={inProject}
+                    selectedId={selectedId}
+                    handle={
+                      byHand && tasks.length > 1 && (
+                        <Handle
+                          title={t.title}
+                          onDrag={(e) => dragRow(e, tasks.map((x) => x.id), t.id, (to) => move(status, tasks, t, to))}
+                          onStep={(by) => move(status, tasks, t, i + by)}
+                        />
+                      )
+                    }
+                  />
+                ))
+              : []),
           ]
         })}
       </TableBody>
     </Table>
+    </>
+  )
+}
+
+// Moves a task within its group: drag it, or focus it and press ↑ / ↓. In the gutter before the title, shown on hover
+// and focus; always on touch.
+function Handle({ title, onDrag, onStep }: { title: string; onDrag: (e: React.PointerEvent<HTMLElement>) => void; onStep: (by: number) => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={`Move “${title}”. Press the up or down arrow key, or drag.`}
+      className="absolute inset-y-0 left-0 z-10 my-auto w-4 cursor-grab touch-none text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-100 sm:w-4"
+      onPointerDown={onDrag}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return
+        e.preventDefault()
+        const handle = e.currentTarget
+        onStep(e.key === "ArrowUp" ? -1 : 1)
+        // A row that moves in the page loses focus.
+        handle.focus({ preventScroll: true })
+        handle.scrollIntoView({ block: "nearest" })
+      }}
+    >
+      <GripVerticalIcon />
+    </Button>
   )
 }
 
@@ -137,8 +213,14 @@ function Row({
   onPatched,
   onRemoved,
   selectedId,
+  handle,
+  block = task.id,
 }: {
   selectedId?: string | null
+  /** What drags it (top-level tasks). */
+  handle?: React.ReactNode
+  /** The top-level task this row moves with: itself, or the one it's under. */
+  block?: string
   task: BrowserTask
   members: MemberLite[]
   inProject: string[]
@@ -231,8 +313,9 @@ function Row({
 
   return (
     <>
-      <TableRow data-state={t.id === selectedId ? "selected" : undefined} className={cn("group border-0", t.id === selectedId && "task-selected", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
+      <TableRow data-block={block} data-state={t.id === selectedId ? "selected" : undefined} className={cn("group border-0 data-dragging:z-20 data-dragging:bg-card! data-dragging:shadow-md", t.id === selectedId && "task-selected", depth > 0 && "animate-in fade-in-0 duration-200 motion-reduce:animate-none")}>
         <TableCell className="h-12" style={{ paddingLeft: BASE + depth * INDENT }}>
+          {handle}
           {guides.map((more, i) => more && <span key={i} aria-hidden className="absolute inset-y-0 w-px bg-border" style={{ left: trunk(i + 1) }} />)}
           {depth > 0 && (
             <>
@@ -336,6 +419,7 @@ function Row({
             members={members}
             inProject={inProject}
             depth={depth + 1}
+            block={block}
             selectedId={selectedId}
             guides={depth > 0 ? [...guides, !last] : guides}
             last={i === kids.length - 1}

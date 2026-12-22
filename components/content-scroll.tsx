@@ -1,7 +1,7 @@
 "use client"
 
-import { usePathname } from "next/navigation"
-import { useLayoutEffect, useRef } from "react"
+import { usePathname, useSelectedLayoutSegments } from "next/navigation"
+import { useInsertionEffect, useLayoutEffect, useRef } from "react"
 
 // Where each path was scrolled to, and the path Back / Forward is going to.
 const tops = new Map<string, number>()
@@ -32,5 +32,21 @@ export function ContentScroll() {
     box.addEventListener("scroll", save, { passive: true })
     return () => box.removeEventListener("scroll", save)
   }, [pathname])
+
+  // Saving something must not move the page. The first server action after the query changes through the History API
+  // (?task=, a filter) looks like a new page to Next, which scrolls to its top, and an action can't say scroll: false.
+  // So note the place just before Next's layout effect and put it back just after. The hook is only here to render
+  // this whenever the router does.
+  useSelectedLayoutSegments()
+  const before = useRef({ pathname, top: 0 })
+  const stays = useRef(false)
+  useInsertionEffect(() => {
+    stays.current = before.current.pathname === pathname
+    before.current = { pathname, top: ref.current?.parentElement?.scrollTop ?? 0 }
+  })
+  useLayoutEffect(() => {
+    const box = ref.current?.parentElement
+    if (box && stays.current && !window.location.hash && box.scrollTop !== before.current.top) box.scrollTo({ top: before.current.top, behavior: "instant" })
+  })
   return <span ref={ref} hidden />
 }
