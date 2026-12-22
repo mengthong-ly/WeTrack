@@ -1291,6 +1291,8 @@ const pushSub = z.object({
 // This browser agreed to push. The endpoint is unique per browser, so signing in as someone else takes it over.
 export async function savePushSubscription(input: unknown): Promise<Result> {
   const me = await requireMember()
+  // A device signed out elsewhere (a passkey removed as lost) must not re-subscribe on its 5-minute cookie copy.
+  await requireLiveSession()
   const parsed = pushSub.safeParse(input)
   if (!parsed.success) return { error: "This browser can't receive notifications." }
   const { endpoint, keys } = parsed.data

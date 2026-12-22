@@ -17,8 +17,8 @@ export const getSession = cache(async () =>
   auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } }),
 )
 
-// For actions that add or remove a way to sign in (passkeys, API keys): read from the database, not the 5-minute
-// cookie copy, so a session already signed out from another device can't use its last minutes to add a way back.
+// For actions that add or remove a way in (passkeys, API keys, push subscriptions): read from the database, not the
+// 5-minute cookie copy, so a session already signed out from another device can't use its last minutes to add one.
 export async function requireLiveSession() {
   const session = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true, disableRefresh: true } })
   if (!session) redirect("/sign-in")

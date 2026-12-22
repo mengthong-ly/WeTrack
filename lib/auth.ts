@@ -17,6 +17,9 @@ const google = process.env.GOOGLE_CLIENT_ID
 
 const appUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3100"
 
+// Auth endpoints that add a way to sign in to the account (see hooks.before).
+const ADDS_SIGN_IN = new Set(["/passkey/generate-register-options", "/passkey/verify-registration", "/link-social"])
+
 // Anyone can sign in: a 6-digit code goes to their email, and a first sign-in creates the account.
 // A new user then creates a workspace or joins one with its join code (app/(auth)/onboarding).
 // No passwords: accounts made with one before still sign in by code.
@@ -35,12 +38,14 @@ export const auth = betterAuth({
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   // Home shows when you last signed in: keep this sign-in and the one before it.
-  // Adding a passkey checks the session against the database, not the 5-minute cookie copy: a device signed out
-  // elsewhere (a passkey removed as lost) must not use its last minutes to register a new way back in.
+  // Adding a way to sign in checks the session against the database, not the 5-minute cookie copy: a device signed
+  // out elsewhere (a passkey removed as lost) must not use its last minutes to add a way back in. A passkey, or a
+  // linked Google account (it may have another email, and then signs in as this user). API keys and push
+  // subscriptions do the same in their actions (requireLiveSession).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/passkey/generate-register-options" && ctx.path !== "/passkey/verify-registration") return
-      if (!(await getAuthoritativeSessionFromCtx(ctx))) throw new APIError("UNAUTHORIZED", { message: "Sign in again to add a passkey." })
+      if (!ADDS_SIGN_IN.has(ctx.path)) return
+      if (!(await getAuthoritativeSessionFromCtx(ctx))) throw new APIError("UNAUTHORIZED", { message: "Sign in again to do this." })
     }),
   },
   databaseHooks: {
