@@ -353,8 +353,12 @@ async function run({ projects, tasks, keys }: Awaited<ReturnType<typeof seed>>) 
   const listed = await mcp(keys.owner, "tools/list")
   assert.equal(listed.status, 200, listed.text.slice(0, 300))
   const names = (listed.json as unknown as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name).sort()
-  assert.deepEqual(names, ["wetrack_add_note", "wetrack_create_task", "wetrack_list_tasks", "wetrack_report", "wetrack_update_task"])
-  ok("MCP tools/list has the five tools")
+  assert.deepEqual(names, ["wetrack_add_note", "wetrack_client_update_draft", "wetrack_create_task", "wetrack_get_task", "wetrack_list_tasks", "wetrack_report", "wetrack_update_task"])
+  ok("MCP tools/list has the seven tools")
+
+  const init = await mcp(keys.owner, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "smoke", version: "0" } })
+  assert.match((init.json as unknown as { result: { instructions: string } }).result.instructions, /not technical/)
+  ok("MCP initialize carries the writing instructions")
 
   const mcpReport = await tool(keys.owner, "wetrack_report", {})
   assert.equal(mcpReport.isError, false, mcpReport.text)
@@ -387,6 +391,34 @@ async function run({ projects, tasks, keys }: Awaited<ReturnType<typeof seed>>) 
   assert.equal(mcpLog?.actorId, users.member)
   assert.equal((mcpLog?.data as Logged)?.via, "agent")
   ok("MCP note is a comment by the key's owner, logged via agent")
+
+  // Reading one task in full: MCP and REST agree, and the note just posted is in it.
+  const got = await tool(keys.owner, "wetrack_get_task", { id: tasks.stuck.id })
+  assert.equal(got.isError, false, got.text)
+  const detail = got.data as unknown as { title: string; type: string; subtasks: unknown[]; notes: { total: number; items: { author: string; body: string }[] } }
+  assert.equal(detail.title, "Smoke stuck")
+  assert.deepEqual(detail.notes.items.map((n) => [n.author, n.body]), [["Smoke member", "Smoke MCP note"]])
+  assert.equal(detail.notes.total, 1)
+  const gotRest = await call(`/api/agent/tasks/${tasks.stuck.id}`, keys.owner)
+  assert.equal(gotRest.status, 200, gotRest.text.slice(0, 300))
+  assert.deepEqual(gotRest.json, JSON.parse(got.text))
+  const gotForeign = await tool(keys.owner, "wetrack_get_task", { id: tasks.foreign.id })
+  assert.deepEqual([gotForeign.isError, JSON.parse(gotForeign.text)], [true, { error: "Task not found." }])
+  assert.equal((await call(`/api/agent/tasks/${tasks.foreign.id}`, keys.owner)).status, 404)
+  ok("wetrack_get_task and GET /api/agent/tasks/<id> return the task in full; another workspace's is not found")
+
+  // Client update draft: read-only, scoped to the workspace.
+  const cu = await tool(keys.owner, "wetrack_client_update_draft", { project: projects.p1.id })
+  assert.equal(cu.isError, false, cu.text)
+  const view = cu.data as unknown as { project: string; items: unknown[]; draft: string | null; lastSent: unknown }
+  assert.equal(view.project, "Smoke Web")
+  assert.equal(view.draft === null, view.items.length === 0)
+  assert.equal(view.lastSent, null)
+  const cuRest = await call(`/api/agent/client-update?project=${projects.p1.id}`, keys.owner)
+  assert.deepEqual(cuRest.json, JSON.parse(cu.text))
+  assert.equal((await call(`/api/agent/client-update?project=${projects.p3.id}`, keys.owner)).status, 404)
+  assert.equal((await call("/api/agent/client-update", keys.owner)).status, 400)
+  ok("client update draft: MCP and REST agree; foreign project is 404, missing project is 400")
 
   for (const method of ["GET", "DELETE"]) {
     const r = await call("/api/mcp", keys.owner, { method })

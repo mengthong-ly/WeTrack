@@ -1,9 +1,10 @@
 // What the agent API (REST routes and MCP) can read, as plain data. No HTTP here: callers map { error } themselves.
-import { type AgentTask, compactTask, matchTasks, TASK_LIST_LIMIT } from "@/lib/agent-tasks"
+import { type AgentTask, compactTask, matchTasks, NOTE_LIMIT, TASK_LIST_LIMIT, taskDetail } from "@/lib/agent-tasks"
+import { clientUpdateView } from "@/lib/client-update"
 import { type Attention, needsAttention, projectProgress, STALE_DAYS, summarize, workload } from "@/lib/dashboard"
 import { LIST_LIMIT } from "@/lib/digest"
 import { PROJECT_HEALTH } from "@/lib/labels"
-import { listMembers, listProjects, listTasks, recentActivity, unreportedCounts } from "@/lib/queries"
+import { getTask, listMembers, listProjects, listTasks, loadClientUpdates, recentActivity, taskComments, unreportedCounts } from "@/lib/queries"
 import { doneThisWeek, todayISO } from "@/lib/schedule"
 
 // The part of requireMember()'s result read here.
@@ -100,4 +101,19 @@ export type TaskFilters = { q?: string; status?: string; project?: string; assig
 export async function agentTasks(me: Me, f: TaskFilters): Promise<{ tasks: AgentTask[]; more: boolean }> {
   const rows = matchTasks(await listTasks(me.orgId), { ...f, assignee: f.assignee === "me" ? me.user.id : f.assignee })
   return { tasks: rows.slice(0, TASK_LIST_LIMIT).map(compactTask), more: rows.length > TASK_LIST_LIMIT }
+}
+
+// One task in full: description, sub-tasks and the latest notes. Not found covers another workspace's task too.
+export async function agentTask(me: Me, id: string) {
+  const t = await getTask(me.orgId, id)
+  if (!t) return { error: "Task not found." }
+  return taskDetail(t, await taskComments(me.orgId, id, 0, NOTE_LIMIT))
+}
+
+// What the project's client has not been told yet, with a default message to rewrite. Read-only: sending stays in the app.
+export async function agentClientUpdate(me: Me, projectId: string) {
+  const data = await loadClientUpdates(me.orgId, projectId)
+  if (!data) return { error: "Project not found." }
+  const last = data.history.rows[0]
+  return clientUpdateView(data.project.name, data.items, last ? { message: last.message, when: last.when } : null, todayISO())
 }
