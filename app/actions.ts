@@ -13,6 +13,7 @@ import { db } from "@/lib/db"
 import {
   activity,
   agentKey,
+  attachment,
   clientUpdate,
   comment,
   feedback,
@@ -24,6 +25,8 @@ import {
   project,
   PROJECT_LINK_KINDS,
   projectLink,
+  post,
+  postComment,
   pushSubscription,
   shareLink,
   task,
@@ -586,6 +589,65 @@ export async function uploadImage(form: FormData): Promise<Result & { src?: stri
   const image = form.get("image")
   if (!isImage(image)) return { error: "Images must be under 4 MB." }
   return { src: attachmentSrc(await saveImage(me.orgId, me.user.id, image)) }
+}
+
+// ---------- Project feed ----------
+
+const postInput = z.object({
+  body: z.string().trim().max(5000),
+  imageIds: z.array(z.string()).max(10),
+})
+
+const postLabel = (body: string) => body.slice(0, 80) || "Images"
+
+async function ownPost(orgId: string, postId: string) {
+  return db.query.post.findFirst({ where: and(eq(post.id, postId), eq(post.organizationId, orgId)) })
+}
+
+// A post on a project's feed. Its images are uploaded first (uploadImage); only this workspace's are accepted.
+export async function createPost(projectId: string, input: { body: string; imageIds: string[] }): Promise<Result> {
+  const me = await requireMember()
+  const parsed = postInput.safeParse(input)
+  if (!parsed.success) return { error: "Keep it under 5,000 characters and 10 images." }
+  const { body, imageIds } = parsed.data
+  if (!body && !imageIds.length) return { error: "Write something or add an image." }
+  if (!(await ownProject(me.orgId, projectId))) return { error: "Project not found." }
+  if (imageIds.length) {
+    const owned = await db.$count(attachment, and(eq(attachment.organizationId, me.orgId), inArray(attachment.id, imageIds)))
+    if (owned !== imageIds.length) return { error: "An image didn't upload. Try again." }
+  }
+  const [row] = await db
+    .insert(post)
+    .values({ organizationId: me.orgId, projectId, authorId: me.user.id, body, imageIds })
+    .returning({ id: post.id })
+  await audit(me, "post.create", { projectId, targetId: row.id, label: postLabel(body) })
+  refresh()
+  return {}
+}
+
+export async function addPostComment(postId: string, body: string): Promise<Result> {
+  const me = await requireMember()
+  const parsed = z.string().trim().min(1).max(5000).safeParse(body)
+  if (!parsed.success) return { error: "Write something first." }
+  const p = await ownPost(me.orgId, postId)
+  if (!p) return { error: "That post no longer exists." }
+  await db.insert(postComment).values({ postId, authorId: me.user.id, body: parsed.data })
+  await audit(me, "post.comment", { projectId: p.projectId, targetId: postId, label: postLabel(p.body) })
+  refresh()
+  return {}
+}
+
+// Authors delete their own posts; owners and admins delete any.
+export async function deletePost(postId: string): Promise<Result> {
+  const me = await requireMember()
+  const p = await ownPost(me.orgId, postId)
+  if (!p) return { error: "That post no longer exists." }
+  if (p.authorId !== me.user.id && me.role === "member") return { error: "Only its author or an admin can delete it." }
+  await db.delete(post).where(eq(post.id, postId))
+  await Promise.all(p.imageIds.map(deleteImage))
+  await audit(me, "post.delete", { projectId: p.projectId, targetId: postId, label: postLabel(p.body) })
+  refresh()
+  return {}
 }
 
 // ---------- Feedback ----------

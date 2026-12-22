@@ -4,12 +4,13 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { HealthBadge } from "@/components/bits"
+import { ProjectFeed } from "@/components/project-feed"
 import { ProjectLinks } from "@/components/project-links"
 import { CountUp, ProgressBar, Reveal } from "@/components/motion-bits"
 import { TaskList } from "@/components/task-card"
 import { summarize } from "@/lib/dashboard"
 import { formatDate, HEALTH, STATUS } from "@/lib/labels"
-import { getProject, listProjectLinks, listTasks, unreportedCounts } from "@/lib/queries"
+import { getProject, listPosts, listProjectLinks, listTasks, recentActivity, unreportedCounts } from "@/lib/queries"
 import { tasksHref, updatesHref } from "@/lib/routes"
 import { effectiveProgress, projectHealth, todayISO } from "@/lib/schedule"
 import { requireMember } from "@/lib/session"
@@ -21,16 +22,18 @@ export async function generateMetadata({ params }: PageProps<"/projects/[project
   return { title: (await getProject(me.orgId, (await params).projectId))?.name ?? "Project" }
 }
 
-// A project's first page in task mode: what you're on here and what's next, beside how the project is doing.
+// A project's first page in task mode: a feed of what's going on, beside your tasks here and how the project is doing.
 export default async function ProjectOverview({ params }: PageProps<"/projects/[projectId]">) {
   const me = await requireMember()
   const today = todayISO()
   const { projectId } = await params
-  const [project, all, unreported, links] = await Promise.all([
+  const [project, all, unreported, links, posts, updates] = await Promise.all([
     getProject(me.orgId, projectId),
     listTasks(me.orgId),
     unreportedCounts(me.orgId),
     listProjectLinks(me.orgId, projectId),
+    listPosts(me.orgId, projectId),
+    recentActivity(me.orgId, 30, undefined, 0, projectId),
   ])
   if (!project) notFound()
   const tasks = all.filter((t) => t.projectId === projectId)
@@ -38,7 +41,7 @@ export default async function ProjectOverview({ params }: PageProps<"/projects/[
 
   const s = summarize(mine, today)
   const p = summarize(tasks, today)
-  const [now, ...upNext] = [...s.focus, ...s.upNext].slice(0, 5).map((t) => toCard(t, today))
+  const yours = [...s.focus, ...s.upNext].slice(0, 5).map((t) => toCard(t, today))
   const progress = tasks.length ? Math.round(tasks.reduce((n, t) => n + effectiveProgress(t), 0) / tasks.length) : 0
   const next = p.upNext.find((t) => t.deadline) ?? p.focus.find((t) => t.deadline)
   const toTell = unreported.get(projectId) ?? 0
@@ -66,33 +69,39 @@ export default async function ProjectOverview({ params }: PageProps<"/projects/[
         </p>
       </Reveal>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <Reveal index={1} className="rounded-sheet bg-card p-3 shadow-sm sm:p-4">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Reveal index={1}>
+          <ProjectFeed
+            projectId={projectId}
+            posts={posts}
+            updates={updates}
+            me={{ id: me.user.id, name: me.user.name, image: me.user.image }}
+            canModerate={me.role !== "member"}
+            now={new Date()}
+          />
+        </Reveal>
+
+        <div className="flex flex-col gap-6">
+        <Reveal index={2} className="rounded-sheet bg-card p-3 shadow-sm">
           <div className="flex items-baseline justify-between px-3 pt-2 pb-3">
-            <h2 className="text-lg">Continue</h2>
+            <h2 className="text-lg">Your tasks</h2>
             <Link href={tasksHref(projectId)} className="text-sm text-muted-foreground hover:text-foreground">
               All tasks
             </Link>
           </div>
           <TaskList
-            tasks={now ? [now] : []}
+            compact
+            narrow
+            tasks={yours}
             empty={
               <p className="rounded-card bg-muted/60 px-5 py-6 text-sm text-muted-foreground">
                 Nothing of yours in {project.name}. Press C to add a task.
               </p>
             }
           />
-          {upNext.length > 0 && (
-            <>
-              <h3 className="px-3 pt-5 pb-2 text-sm text-muted-foreground">Up next</h3>
-              <TaskList compact tasks={upNext} />
-            </>
-          )}
         </Reveal>
-
-        <div className="flex flex-col gap-6">
         {/* How the whole project is doing, everyone's work. */}
-        <Reveal index={2} className="flex flex-col gap-3 rounded-sheet bg-card p-6 shadow-sm">
+        <Reveal index={3} className="flex flex-col gap-3 rounded-sheet bg-card p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Progress</h2>
             {tasks.length > 0 && <HealthBadge health={projectHealth(tasks, today)} />}

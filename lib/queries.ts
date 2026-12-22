@@ -16,6 +16,8 @@ import {
   meeting,
   member,
   notification,
+  post,
+  postComment,
   project,
   projectLink,
   shareLink,
@@ -56,6 +58,41 @@ export const listProjectLinks = cache(async (orgId: string, projectId: string) =
     .where(and(eq(projectLink.organizationId, orgId), eq(projectLink.projectId, projectId)))
     .orderBy(asc(projectLink.createdAt), asc(projectLink.id))
 )
+
+// The newest posts of a project's feed, each with its comments, oldest comment first.
+// ponytail: the newest 50 only, no "show older"; page it like the activity log when a project outgrows that.
+export async function listPosts(orgId: string, projectId: string) {
+  const posts = await db
+    .select({
+      id: post.id,
+      body: post.body,
+      imageIds: post.imageIds,
+      createdAt: post.createdAt,
+      authorId: post.authorId,
+      author: user.name,
+      authorImage: user.image,
+    })
+    .from(post)
+    .leftJoin(user, eq(user.id, post.authorId))
+    .where(and(eq(post.organizationId, orgId), eq(post.projectId, projectId)))
+    .orderBy(desc(post.createdAt), desc(post.id))
+    .limit(50)
+  if (!posts.length) return []
+  const comments = await db
+    .select({
+      id: postComment.id,
+      postId: postComment.postId,
+      body: postComment.body,
+      createdAt: postComment.createdAt,
+      author: user.name,
+      authorImage: user.image,
+    })
+    .from(postComment)
+    .leftJoin(user, eq(user.id, postComment.authorId))
+    .where(inArray(postComment.postId, posts.map((p) => p.id)))
+    .orderBy(asc(postComment.createdAt), asc(postComment.id))
+  return posts.map((p) => ({ ...p, comments: comments.filter((c) => c.postId === p.id) }))
+}
 
 export const listMembers = cache(async (orgId: string) =>
   db
@@ -313,7 +350,7 @@ export function taskTree(orgId: string) {
     .orderBy(asc(task.createdAt))
 }
 
-export function recentActivity(orgId: string, limit = 8, actorId?: string, offset = 0) {
+export function recentActivity(orgId: string, limit = 8, actorId?: string, offset = 0, projectId?: string) {
   return db
     .select({
       id: activity.id,
@@ -330,7 +367,11 @@ export function recentActivity(orgId: string, limit = 8, actorId?: string, offse
     .leftJoin(task, eq(task.id, activity.taskId))
     .leftJoin(user, eq(user.id, activity.actorId))
     .where(
-      and(eq(activity.organizationId, orgId), actorId ? eq(activity.actorId, actorId) : undefined)
+      and(
+        eq(activity.organizationId, orgId),
+        actorId ? eq(activity.actorId, actorId) : undefined,
+        projectId ? eq(activity.projectId, projectId) : undefined
+      )
     )
     .orderBy(desc(activity.createdAt), desc(activity.id))
     .limit(limit)
