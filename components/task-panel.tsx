@@ -3,7 +3,7 @@
 // What the right panel shows: a task (?task=) or a new task's draft (?new=).
 
 import type { Editor } from "@tiptap/react"
-import { ArrowUpIcon, ChevronDownIcon, ChevronLeftIcon, ChevronUpIcon, LinkIcon, Maximize2Icon, MessageSquareQuoteIcon, Trash2Icon, VideoIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, ChevronDownIcon, ChevronLeftIcon, ChevronUpIcon, LinkIcon, Maximize2Icon, XIcon } from "lucide-react"
 import { motion } from "motion/react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -11,14 +11,15 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { deleteTask, markTaskSeen, setFeedbackResolved, updateTask } from "@/app/actions"
+import { TaskMenu } from "@/components/task-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { closePanel, DetailPanel, openTask, useNeighbours, usedKeyboard, usePanelKeys } from "@/components/detail-panel"
 import { setSearchParams } from "@/components/data-table"
-import { SideAction, SideSection } from "@/components/editor-tools"
+import { SideSection } from "@/components/editor-tools"
 import type { FeedbackItem } from "@/components/feedback"
 import { ImageGallery } from "@/components/image-gallery"
 import { MeetingList } from "@/components/meeting-list"
-import { openNewMeeting } from "@/components/new-meeting-dialog"
 import type { TaskDetailData } from "@/components/task-detail"
 import { CaptureHint, Comments, EditableTitle, RichText, RoundCheck, type SaveTask, Subtasks, TaskFields, useTaskDraft } from "@/components/task-parts"
 import { Button } from "@/components/ui/button"
@@ -219,12 +220,16 @@ function Task({ data, change, reload }: { data: Detail; change: (fn: (d: Detail)
             )
           }
         >
-          <button type="button" aria-label="Copy link" onClick={copy} className={iconButton}>
-            <LinkIcon className="size-4" />
-          </button>
-          <Link href={href} aria-label="Open full page" className={iconButton}>
-            <Maximize2Icon className="size-4" />
-          </Link>
+          <TaskMenu task={task} onDelete={remove} className={iconButton}>
+            <DropdownMenuItem onClick={copy}>
+              <LinkIcon />
+              Copy link
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={href} />}>
+              <Maximize2Icon />
+              Open full page
+            </DropdownMenuItem>
+          </TaskMenu>
         </Head>
         <div className="px-2">
           <EditableTitle value={task.title} onSave={(title) => save({ title })} className={TITLE} />
@@ -245,60 +250,48 @@ function Task({ data, change, reload }: { data: Detail; change: (fn: (d: Detail)
         <div className="px-2">
           <Subtasks taskId={task.id} projectId={task.projectId} subtasks={task.subtasks} addRef={addRef} onOpen={openTask} />
         </div>
-        <Feedback items={feedback} projectId={task.projectId} taskId={task.id} onResolve={resolve} />
+        <Feedback items={feedback} projectId={task.projectId} onResolve={resolve} />
         <section aria-label="Comments" className="flex flex-col gap-2">
           <h2 className="px-2 pt-1 text-lg">
             Comments {task.commentTotal > 0 && <span className="tabular text-sm text-muted-foreground">{task.commentTotal}</span>}
           </h2>
           <Comments taskId={task.id} comments={task.comments} total={task.commentTotal} />
         </section>
-        <SideSection label="Actions">
-          <SideAction icon={VideoIcon} onClick={() => openNewMeeting({ title: task.title, taskId: task.id })}>Schedule meeting</SideAction>
-          <SideAction icon={Trash2Icon} onClick={remove} destructive>Delete task</SideAction>
-        </SideSection>
         {meetings.length > 0 && <MeetingList meetings={meetings} />}
       </div>
     </ImageGallery>
   )
 }
 
-function Feedback({ items, projectId, taskId, onResolve }: { items: FeedbackItem[]; projectId: string; taskId: string; onResolve: (id: string, resolved: boolean) => void }) {
+function Feedback({ items, projectId, onResolve }: { items: FeedbackItem[]; projectId: string; onResolve: (id: string, resolved: boolean) => void }) {
   const open = items.filter((f) => !f.resolved).length
+  if (items.length === 0) return null
   return (
     <section aria-label="Feedback" className="mt-5 flex flex-col gap-2 px-2">
       <h2 className="text-lg">
         Feedback {open > 0 && <span className="tabular text-sm text-muted-foreground">{open} open</span>}
       </h2>
-      {items.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {items.map((f) => {
-            const text = plainText(f.body ?? "").trim() || "Screenshot"
-            return (
-              <li key={f.id} className="relative flex items-center gap-3 rounded-row bg-muted/60 px-4 py-3 transition-colors hover:bg-muted">
-                <RoundCheck
-                  checked={f.resolved}
-                  label={f.resolved ? `Reopen “${text}”` : `Mark “${text}” fixed`}
-                  onClick={() => onResolve(f.id, !f.resolved)}
-                />
-                <Link
-                  href={feedbackHref(projectId, f.id)}
-                  className={cn("min-w-0 flex-1 truncate text-sm outline-none after:absolute after:inset-0 after:rounded-row focus-visible:underline", f.resolved && "text-muted-foreground line-through decoration-foreground/30")}
-                >
-                  {text}
-                </Link>
-                {f.author && <span className="max-w-20 shrink-0 truncate text-xs text-muted-foreground">{f.author.name.split(" ")[0]}</span>}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <Link
-        href={`${feedbackHref(projectId)}/new?task=${taskId}`}
-        className="flex h-10 items-center gap-3 rounded-row px-2.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <MessageSquareQuoteIcon className="size-4 text-muted-foreground" />
-        Give feedback
-      </Link>
+      <ul className="flex flex-col gap-2">
+        {items.map((f) => {
+          const text = plainText(f.body ?? "").trim() || "Screenshot"
+          return (
+            <li key={f.id} className="relative flex items-center gap-3 rounded-row bg-muted/60 px-4 py-3 transition-colors hover:bg-muted">
+              <RoundCheck
+                checked={f.resolved}
+                label={f.resolved ? `Reopen “${text}”` : `Mark “${text}” fixed`}
+                onClick={() => onResolve(f.id, !f.resolved)}
+              />
+              <Link
+                href={feedbackHref(projectId, f.id)}
+                className={cn("min-w-0 flex-1 truncate text-sm outline-none after:absolute after:inset-0 after:rounded-row focus-visible:underline", f.resolved && "text-muted-foreground line-through decoration-foreground/30")}
+              >
+                {text}
+              </Link>
+              {f.author && <span className="max-w-20 shrink-0 truncate text-xs text-muted-foreground">{f.author.name.split(" ")[0]}</span>}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import type { Editor } from "@tiptap/react"
-import { ArrowUpIcon, CalendarIcon, MessageSquareQuoteIcon, PlusIcon, Trash2Icon, VideoIcon } from "lucide-react"
+import { ArrowUpIcon, CalendarIcon } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useEffect, useRef, useTransition } from "react"
@@ -9,10 +9,10 @@ import { toast } from "sonner"
 
 import { deleteTask, markTaskSeen, updateTask } from "@/app/actions"
 import { AvatarStack, Crumbs, ProjectDot, StatusText } from "@/components/bits"
-import { FocusLayout, PanelToggle, SideAction, SideSection, Tuned } from "@/components/editor-tools"
+import { TaskMenu } from "@/components/task-menu"
+import { FocusLayout, PanelToggle, SideSection, Tuned } from "@/components/editor-tools"
 import { ImageGallery } from "@/components/image-gallery"
 import { MeetingList } from "@/components/meeting-list"
-import { openNewMeeting } from "@/components/new-meeting-dialog"
 import { CaptureHint, Comments, EditableTitle, RichText, type SaveTask, Subtasks, TaskFields, useTaskDraft } from "@/components/task-parts"
 import { Button } from "@/components/ui/button"
 import { useCloseRoute } from "@/components/workspace-drawer"
@@ -20,7 +20,7 @@ import type { TaskPriority, TaskStatus, TaskType } from "@/lib/db/enums"
 import { uploadTo } from "@/lib/image"
 import { formatDate, HEALTH, PRIORITY, STATUS } from "@/lib/labels"
 import type { MemberLite, ProjectLite } from "@/lib/options"
-import { feedbackHref, taskHref, tasksHref } from "@/lib/routes"
+import { taskHref, tasksHref } from "@/lib/routes"
 import type { MeetingItem } from "@/lib/queries"
 import type { Health, ReleaseStage } from "@/lib/schedule"
 import { cn } from "@/lib/utils"
@@ -159,6 +159,7 @@ export function TaskDetail({
               to add
             </span>
           )}
+          {!draft && <TaskMenu task={task} onDelete={remove} className="grid size-11 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95" />}
           <PanelToggle />
           {draft && (
             <Button
@@ -181,16 +182,6 @@ export function TaskDetail({
           <>
             <SideSection label="Task">
               <TaskFields task={task} projects={projects} members={members} save={save} />
-            </SideSection>
-            <SideSection label="Actions">
-              <SideAction icon={PlusIcon} onClick={() => addRef.current?.focus()}>Add sub-task</SideAction>
-              {!draft && (
-                <>
-                  <SideAction icon={MessageSquareQuoteIcon} onClick={() => router.push(`${feedbackHref(task.projectId)}/new?task=${task.id}`)}>Give feedback</SideAction>
-                  <SideAction icon={VideoIcon} onClick={() => openNewMeeting({ title: task.title, taskId: task.id })}>Schedule meeting</SideAction>
-                  <SideAction icon={Trash2Icon} onClick={remove} destructive>Delete task</SideAction>
-                </>
-              )}
             </SideSection>
             {meetings.length > 0 && (
               <section aria-label="Meetings" className="flex flex-col gap-2">

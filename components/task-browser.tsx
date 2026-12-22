@@ -11,13 +11,9 @@ import {
   DataEmpty,
   DataFrame,
   DataPagination,
-  FilterPick,
-  FilterTabs,
   PageHead,
   SearchField,
   setSearchParams,
-  Toolbar,
-  ToolbarEnd,
   useClampPage,
 } from "@/components/data-table"
 import { openTask, useWide } from "@/components/detail-panel"
@@ -26,6 +22,7 @@ import { TaskList } from "@/components/task-card"
 import { type GridTask, TaskGrid } from "@/components/task-grid"
 import { TaskPriorityTable } from "@/components/task-priority-table"
 import { TaskTable } from "@/components/task-table"
+import { TaskViewMenu } from "@/components/task-view-menu"
 import type { MemberLite } from "@/lib/options"
 import { taskIdFromHref } from "@/lib/panel"
 import { groupByDate, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
@@ -118,55 +115,40 @@ export function TaskBrowser({
         description="Everything in this project, overdue first, then by deadline."
         actions={
           <>
-            <FilterTabs
-              label="View"
-              value={view}
-              onChange={(v) => set({ view: v === "table" ? null : v })}
-              items={VIEWS.map(({ value, label, icon: Icon }) => ({
-                value,
-                label: (
-                  <>
-                    <Icon className="size-4" />
-                    <span className="sr-only md:not-sr-only">{label}</span>
-                  </>
-                ),
-              }))}
+            <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
+            <TaskViewMenu
+              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name)].filter(Boolean).join(", ")}
+              choices={[
+                {
+                  label: "View",
+                  value: view,
+                  onChange: (v) => set({ view: v === "table" ? null : v }),
+                  options: VIEWS.map(({ value, label, icon: Icon }) => ({ value, label: <><Icon />{label}</> })),
+                },
+                {
+                  label: "Status",
+                  value: status,
+                  onChange: (s) => set({ status: s === "all" ? null : s }),
+                  options: STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+                },
+                {
+                  label: "Assignee",
+                  value: person ?? EVERYONE,
+                  onChange: (v) => set({ person: v === EVERYONE ? null : v }),
+                  options: [
+                    { value: EVERYONE, label: "Everyone" },
+                    ...[...members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((m) => ({
+                      value: m.id,
+                      label: <><UserAvatar user={m} className="size-5 ring-0" />{m.id === meId ? "Me" : m.name}</>,
+                    })),
+                  ],
+                },
+              ]}
             />
             {addTask}
           </>
         }
       />
-
-      <Toolbar>
-        <FilterTabs
-          label="Status"
-          value={status}
-          onChange={(s) => set({ status: s === "all" ? null : s })}
-          items={STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
-        />
-        <ToolbarEnd>
-          <SearchField value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
-          <FilterPick
-            aria-label="Assignee"
-            value={person ?? EVERYONE}
-            onChange={(v) => set({ person: v === EVERYONE ? null : v })}
-            options={[
-              { value: EVERYONE, label: "Everyone" },
-              ...[...members]
-                .sort((a, b) => Number(b.id === meId) - Number(a.id === meId))
-                .map((m) => ({
-                  value: m.id,
-                  label: (
-                    <span className="flex items-center gap-2">
-                      <UserAvatar user={m} className="size-5 ring-0" />
-                      {m.id === meId ? "Me" : m.name}
-                    </span>
-                  ),
-                })),
-            ]}
-          />
-        </ToolbarEnd>
-      </Toolbar>
 
       {/* A plain click on a task opens it in the panel; ⌘-click and the address still give the full page. */}
       <div
