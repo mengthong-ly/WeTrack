@@ -8,6 +8,7 @@ import { AvatarStack, ProjectDot, StatusText } from "@/components/bits"
 import { spring } from "@/components/motion-bits"
 import type { TaskCardData } from "@/components/task-card"
 import { formatDate, HEALTH } from "@/lib/labels"
+import { isUpload } from "@/lib/markdown"
 import { taskHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
@@ -96,9 +97,10 @@ function MiniDoc({ markdown }: { markdown: string }) {
       {lines.map(({ raw, code }, i) => {
         const line = raw.trim()
         if (code) return <code key={i} className="truncate rounded-md bg-muted px-1.5 font-mono text-[10px]">{raw}</code>
-        const image = line.match(/^!\[[^\]]*\]\(([^)\s]+)/)
+        const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)/)
+        if (image && !isUpload(image[2])) return <p key={i} className="truncate underline decoration-foreground/30">{image[1] || image[2]}</p>
         // eslint-disable-next-line @next/next/no-img-element -- a tiny preview of an attachment, not page content
-        if (image) return <img key={i} src={image[1]} alt="" loading="lazy" className="max-h-24 w-full rounded-row bg-muted object-cover object-top" />
+        if (image) return <img key={i} src={image[2]} alt="" loading="lazy" className="max-h-24 w-full rounded-row bg-muted object-cover object-top" />
         const heading = line.match(/^(#{1,3})\s+(.*)/)
         if (heading)
           return (

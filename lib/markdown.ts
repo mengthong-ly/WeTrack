@@ -13,11 +13,17 @@ export function plainText(md: string) {
     .trim()
 }
 
-// A note's images apart from its words, so a feed can show them as a strip under the text.
+// Images show only when they're our own uploads. One from another site would tell that site who opened the page, so
+// it shows as a link instead (`RichText`, `MiniDoc`).
+export const isUpload = (src: string | null | undefined): src is string => /^\/api\/attachments\/[\w-]+$/.test(src ?? "")
+
+// A note's images apart from its words, so a feed can show them as a strip under the text. Ones from other sites stay
+// in the text.
 export function splitImages(md: string): { text: string; srcs: string[] } {
   const srcs: string[] = []
   const text = md
-    .replace(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g, (_, src: string) => {
+    .replace(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g, (whole, src: string) => {
+      if (!isUpload(src)) return whole
       srcs.push(src)
       return ""
     })

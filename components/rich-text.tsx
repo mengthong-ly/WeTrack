@@ -33,7 +33,19 @@ import { useContext, useEffect, useRef, useState } from "react"
 
 import { EditorTuning } from "@/components/editor-tools"
 import { shrink } from "@/lib/image"
+import { isUpload } from "@/lib/markdown"
 import { cn } from "@/lib/utils"
+
+// An image from another site shows as a link to it. The node keeps its address, so saving the text doesn't change it.
+const SafeImage = Image.extend({
+  renderHTML({ HTMLAttributes }) {
+    const src = String(HTMLAttributes.src ?? "")
+    if (isUpload(src)) return ["img", HTMLAttributes]
+    const label = HTMLAttributes.alt || src
+    if (!/^https?:\/\//i.test(src)) return ["span", {}, label]
+    return ["a", { href: src, target: "_blank", rel: "noopener noreferrer nofollow", class: "wrap-anywhere" }, label]
+  },
+})
 
 // Tiptap editor that reads and writes Markdown, so plain-text descriptions stay valid and card previews stay readable.
 // No toolbar: "/" (or the "+" on an empty line) opens the block menu, selecting text shows a small format bar,
@@ -111,7 +123,7 @@ export function RichText({
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Image,
+      SafeImage,
       Markdown,
       Placeholder.configure({
         showOnlyCurrent: true,
