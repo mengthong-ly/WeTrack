@@ -372,6 +372,37 @@ export const attachment = pgTable(
   (t) => [index("attachment_org_idx").on(t.organizationId)]
 )
 
+// A post on a project's Overview feed: a note, optionally with images (attachment ids, in order).
+export const post = pgTable(
+  "post",
+  {
+    id: id(),
+    organizationId: orgId(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    imageIds: text("image_ids").array().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("post_project_idx").on(t.projectId, t.createdAt)]
+)
+
+export const postComment = pgTable(
+  "post_comment",
+  {
+    id: id(),
+    postId: text("post_id")
+      .notNull()
+      .references(() => post.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("post_comment_post_idx").on(t.postId)]
+)
+
 // One thing someone should hear about: assigned to them, a comment or change on their task, feedback for them.
 // Written by notify() (lib/notify.ts), which also pushes it to their browsers. Opening the inbox sets `read_at`
 // on everything unread, so the count is "since you last looked".

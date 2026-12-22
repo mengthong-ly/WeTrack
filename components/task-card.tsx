@@ -42,11 +42,14 @@ export function TaskCard({
   index = 0,
   readOnly = false,
   compact = false,
+  narrow = false,
 }: {
   task: TaskCardData
   index?: number
   readOnly?: boolean
   compact?: boolean
+  // A compact row in a side column: title only, no project or status, so the title has room.
+  narrow?: boolean
 }) {
   const [, start] = useTransition()
   const [done, setDone] = useOptimistic(task.status === "completed")
@@ -94,7 +97,7 @@ export function TaskCard({
             {task.title}
           </Link>
         )}
-        <span className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
+        <span className={cn("hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground", !narrow && "sm:inline-flex")}>
           <ProjectDot color={task.project.color} />
           {task.project.name}
         </span>
@@ -103,7 +106,7 @@ export function TaskCard({
             {formatDate(task.deadline)}
           </span>
         )}
-        <StatusText status={done ? "completed" : task.status} className="hidden shrink-0 text-xs sm:inline" />
+        <StatusText status={done ? "completed" : task.status} className={cn("hidden shrink-0 text-xs", !narrow && "sm:inline")} />
       </motion.li>
     )
 
@@ -257,18 +260,20 @@ export function TaskList({
   empty,
   readOnly,
   compact,
+  narrow,
 }: {
   tasks: TaskCardData[]
   empty?: React.ReactNode
   readOnly?: boolean
   compact?: boolean
+  narrow?: boolean
 }) {
   if (tasks.length === 0) return <>{empty}</>
   return (
     <motion.ul layout className={cn("relative flex flex-col", compact ? "gap-1.5" : "gap-2.5")}>
       <AnimatePresence mode="popLayout" initial={false}>
         {tasks.map((t, i) => (
-          <TaskCard key={t.id} task={t} index={i} readOnly={readOnly} compact={compact} />
+          <TaskCard key={t.id} task={t} index={i} readOnly={readOnly} compact={compact} narrow={narrow} />
         ))}
       </AnimatePresence>
     </motion.ul>
