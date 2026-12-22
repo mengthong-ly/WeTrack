@@ -7,7 +7,7 @@ import { toast } from "sonner"
 
 import { deleteTask, loadSubtasks, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
-import { StatusIcon } from "@/components/bits"
+import { LabelTag, StatusIcon } from "@/components/bits"
 import { Spinner } from "@/components/coss/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { SortHead } from "@/components/data-table"
@@ -239,6 +239,8 @@ function Row({
                 {subtasks.done}/{subtasks.total}
               </span>
             )}
+            {/* Only the dot when the table is narrow, so the title keeps its room. */}
+            {t.label && <LabelTag label={t.label} className="max-w-32 shrink-0 gap-1.5 text-xs text-muted-foreground @max-5xl:[&>span:last-child]:sr-only" />}
           </span>
         </TableCell>
         <TableCell className="status relative z-10 px-1">

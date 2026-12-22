@@ -74,6 +74,8 @@ must be read from there:
 
 Project colours come from `PROJECT_COLORS` in `lib/labels.ts` and appear only as a small dot (`ProjectDot`). A project with a
 logo shows it instead where the project is the subject (project card, 3D token) via `ProjectMark`; lists keep the dot.
+**Label colours** are the one colour people type themselves (any hex, checked by `parseHex()` in `lib/task-labels.ts`). They
+appear only as `LabelDot`, whose hairline ring keeps white and black visible in both themes; never as text or a fill.
 
 ### Radius scale
 
@@ -187,7 +189,7 @@ across the switch. URLs come from `lib/routes.ts` (`projectHref`, `tasksHref`, `
 | Routes | `/projects` (where everyone lands; `/` redirects there), `/workspace`, `/meetings`, `/team`, `/archive` | `/projects/<id>` (redirects to its tasks), `/tasks`, `/highlights`, `/tasks/<taskId>`, `/tasks/new`, `/feedback`, `/feedback/<id>`, `/feedback/new`, `/updates` |
 | Sidebar head | "w." mark, WeTrack, team name | "← All projects" (`size="sm"`, muted), then the project as a `size-8 rounded-lg border` tile (logo or colour dot), its name and "Project" / "Archived project" |
 | Call to action | blue **New project** row (`NewProject variant="sidebar"`; creating one goes straight into it) | blue **New task** row (`C` kbd, fires `NEW_TASK_EVENT`) |
-| Nav | "Navigate": Projects, Workspace, Meetings, Team, Archive | "Project": Tasks, Highlights, Feedback, Client updates |
+| Nav | "Navigate": Projects, Workspace, Meetings, Team, Archive | "Project": Tasks, Highlights, Feedback, Client updates. Then **"Labels"** (`ProjectLabels`) |
 | Switcher text | "Select a project" (muted dot) | the project's name and dot |
 
 - **Switching modes** is a navigation: the new layout mounts and its sidebar content slides in 12px from the left and fades
@@ -200,6 +202,11 @@ across the switch. URLs come from `lib/routes.ts` (`projectHref`, `tasksHref`, `
   applies without a highlight (`not-data-highlight:`). `HighlightItem` writes `data-active="true|false"`, so menu
   buttons carry `data-active` explicitly and are styled with `data-[active=true]:` (never the presence-only
   `data-active:`).
+- **Labels** (`components/project-labels.tsx`) group a project's tasks, one label or none each. A row is a `size-2.5`
+  `LabelDot` and the name. Picking it filters Tasks (`?label=<id>`), picking it again shows all; from another project page it
+  opens the filtered list. A `SidebarMenuAction` "…" (on hover or focus; always shown on touch) holds Edit and Delete. The "+"
+  beside the heading, or "Add a label" when there are none, opens a small `Dialog`: name, `ColorSwatches`, and a hex `Input`
+  with the dot beside it. On the icon rail only the dots show, with the name in the tooltip.
 - **The sidebar is set in Poppins** (`font-heading` on `ModeSwitch`, so both modes and the phone sheet). **Sidebar rows** are animate-ui icons that play when the row is hovered (`AnimateIcon animateOnHover asChild` around
   `SidebarMenuButton`); the account row (`UserMenu`: avatar, name, email, chevrons) sits at the foot. ⌘B or the header
   toggle collapses it to a 3rem icon rail with names in `side="right"` tooltips. Below `md` it's a sheet that closes when
@@ -287,6 +294,7 @@ Read-only pages (`/r/[token]`) have no sidebar and show a "Read-only" pill in th
 | Jump anywhere / run an action | `CommandMenu` (⌘K, or `SearchButton` in the header) | `components/command-menu.tsx` |
 | Fields typed into a title | `parseCapture()` (`#project @person due fri !urgent`), shown as "Picked up" chips | `lib/quick-capture.ts` |
 | Project marker | `ProjectDot`; `ProjectMark` shows the logo (round, `object-contain`, `bg-card ring-1 ring-foreground/5`, sized by `className`, `size-8` on project cards) or falls back to the dot | `components/bits.tsx` |
+| Task label | `LabelDot`; `LabelTag` is the dot and the name. After a title in the task table the name is `sr-only` below `@5xl`, so the title keeps its room. Set in `TaskFields` ("Label"); moving a task to another project clears it | `components/bits.tsx` |
 | Progress | `ProgressCircle value` (a ring with a pie filling inside; a disc with a tick at 100): `size-4` in rows, `size-5` in tables, `size-14` as the big one in the workspace drawer. No % beside it (it's in the `aria-label`); a count like "2/4" may sit there. Eases 200ms, still with reduced motion. No progress bars | `components/bits.tsx` |
 | Status | `StatusIcon`: the same circle (not started empty, in progress half, review three quarters, completed a tick, blocked a bar), always beside the label (`StatusText`, status menus) | `components/bits.tsx` |
 | Who is in a project | `ProjectPeople`: an outline button with the avatar stack and "Invite", opening a menu of the whole team with a tick on who's in (saves at once, optimistic) | `components/project-people.tsx` |
@@ -423,7 +431,7 @@ Recurring one-offs to copy, not reinvent:
   Single-key shortcuts ignore key presses in fields (`isTyping` in `lib/utils.ts`).
 - **Tasks views**: `?view=table|cards|date|priority` (table is the default, so it's left out of the URL; old `board` and
   `calendar` links open the table) and `?status=open|active|done|all` (all is the default), sorted by `?sort=` and paged by
-  `?page=`. Every view shows the same page of rows: Cards as `TaskGrid`, Date grouped by `groupByDate()`, Priority as
+  `?page=`. In a project, `?label=` narrows it to one label; a new task started there gets that label. Every view shows the same page of rows: Cards as `TaskGrid`, Date grouped by `groupByDate()`, Priority as
   `TaskPriorityTable`, with the same pagination under them. Old `?view=<status>`, `?view=mine` and `?layout=board` links
   still work.
 - **Create** a task in the **right panel** (a draft, §4) and feedback on a **document page**, not a dialog. The New task

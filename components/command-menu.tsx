@@ -38,7 +38,7 @@ export const NEW_TASK_EVENT = "wetrack:new-task"
 export const SEARCH_EVENT = "wetrack:search"
 // Fields a caller can fill in before the page opens (a priority group's "Add task", a 3D station's "New task").
 // `projectId` picks the project; without one, NewTaskHost uses the project you're in.
-export type NewTaskPreset = { priority?: TaskPriority; status?: TaskStatus; projectId?: string; assigneeId?: string }
+export type NewTaskPreset = { priority?: TaskPriority; status?: TaskStatus; projectId?: string; assigneeId?: string; labelId?: string }
 
 type Item = {
   id: string

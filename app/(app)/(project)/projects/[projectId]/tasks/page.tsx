@@ -5,7 +5,7 @@ import { Reveal } from "@/components/motion-bits"
 import { ProjectAside } from "@/components/project-aside"
 import { TaskBrowser } from "@/components/task-browser"
 import { PAGE_SIZE, pageOffset, toSearchParams } from "@/lib/paging"
-import { listMembers, pageTasks, projectMemberIds } from "@/lib/queries"
+import { listLabels, listMembers, pageTasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { requireMember } from "@/lib/session"
 import { toBrowserTask } from "@/lib/task-view"
@@ -20,10 +20,11 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/pr
   const today = todayISO()
   const { projectId } = await params
   const p = { ...readParams(toSearchParams(await searchParams), me.user.id), projectId }
-  const [page, members, inProject] = await Promise.all([
+  const [page, members, inProject, labels] = await Promise.all([
     pageTasks(me.orgId, p, today, pageOffset(p.page), PAGE_SIZE),
     listMembers(me.orgId),
     projectMemberIds(projectId),
+    listLabels(me.orgId, projectId),
   ])
 
   return (
@@ -34,6 +35,7 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/pr
           projectId={projectId}
           members={members.map(({ id, name, image }) => ({ id, name, image }))}
           inProject={inProject}
+          labels={labels}
           meId={me.user.id}
           today={today}
         />

@@ -37,6 +37,7 @@ export function readParams(params: URLSearchParams, meId: string) {
     view: isView(view) ? view : "table",
     status: isStatus(status) ? status : "all",
     person: p.get("person"),
+    label: p.get("label"),
     projectId: p.get("project"),
     q: p.get("q")?.trim().slice(0, 100) ?? "",
     page: readPage(p),
@@ -52,6 +53,7 @@ export function paramsKey(p: TaskParams) {
   if (p.view !== "table") q.set("view", p.view)
   if (p.status !== "all") q.set("status", p.status)
   if (p.person) q.set("person", p.person)
+  if (p.label) q.set("label", p.label)
   if (p.projectId) q.set("project", p.projectId)
   if (p.q) q.set("q", p.q)
   setSort(q, p)

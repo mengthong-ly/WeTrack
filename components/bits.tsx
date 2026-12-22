@@ -119,6 +119,21 @@ export function ProjectDot({ color, className }: { color: string; className?: st
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", className)} style={{ background: color }} />
 }
 
+// A label's dot. Its colour can be anything, so a hairline keeps white on white (or black on black) visible.
+export function LabelDot({ color, className }: { color: string; className?: string }) {
+  return <ProjectDot color={color} className={cn("ring-1 ring-foreground/15", className)} />
+}
+
+// A task's label as text: its dot, then its name.
+export function LabelTag({ label, className }: { label: { name: string; color: string }; className?: string }) {
+  return (
+    <span className={cn("flex min-w-0 items-center gap-2", className)}>
+      <LabelDot color={label.color} />
+      <span className="truncate">{label.name}</span>
+    </span>
+  )
+}
+
 // A project's logo (sized by `className`) when it has one, otherwise its dot.
 export function ProjectMark({ color, logo, className }: { color: string; logo: string | null; className?: string }) {
   if (!logo) return <ProjectDot color={color} className="size-2.5" />

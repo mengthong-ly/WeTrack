@@ -4,7 +4,7 @@ import { ClipboardListIcon, FlagIcon, LayoutGridIcon, ListIcon, PlusIcon, Search
 import { motion } from "motion/react"
 import { useSearchParams } from "next/navigation"
 
-import { UserAvatar } from "@/components/bits"
+import { LabelTag, UserAvatar } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { NEW_TASK_EVENT } from "@/components/command-menu"
 import {
@@ -27,12 +27,14 @@ import { TaskViewMenu } from "@/components/task-view-menu"
 import type { MemberLite } from "@/lib/options"
 import { taskIdFromHref } from "@/lib/panel"
 import { assignable } from "@/lib/project-people"
+import type { LabelLite } from "@/lib/task-labels"
 import { groupByDate, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
 import { type ListPage, useServerList } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
 
 export type BrowserTask = GridTask & {
   assigneeId: string | null
+  label: LabelLite | null
   completedAt: number | null
 }
 
@@ -45,6 +47,7 @@ const VIEWS: { value: TaskView; label: string; icon: typeof Table2Icon }[] = [
   { value: "priority", label: "Priority", icon: FlagIcon },
 ]
 const EVERYONE = "everyone"
+const ANY_LABEL = "any"
 const FRAME = "tasks-table"
 
 // One project's tasks as a data table, or the same page as cards, grouped by date or grouped by priority. Filters live in the URL and change through the
@@ -54,6 +57,7 @@ export function TaskBrowser({
   projectId,
   members,
   inProject,
+  labels,
   meId,
   today,
 }: {
@@ -62,6 +66,7 @@ export function TaskBrowser({
   /** The whole team, for names; `inProject` are the ones invited here. */
   members: MemberLite[]
   inProject: string[]
+  labels: LabelLite[]
   meId: string
   today: string
 }) {
@@ -72,7 +77,7 @@ export function TaskBrowser({
   // Beside the right panel (always there from xl) the table keeps the columns that fit.
   const compact = roomy || (wide && !!(taskId || search.get("new")))
   const params = { ...readParams(search, meId), projectId }
-  const { view, status, person, page } = params
+  const { view, status, person, label, page } = params
   const { rows, total, pending } = useServerList(initial, paramsKey(params), "/api/tasks")
   useClampPage(page, total, rows.length, pending)
 
@@ -82,7 +87,7 @@ export function TaskBrowser({
     window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname)
     setSearchParams(updates, opts)
   }
-  const filtering = !!(params.q || person || status !== "all")
+  const filtering = !!(params.q || person || label || status !== "all")
   const addTask = (
     <Button onClick={() => window.dispatchEvent(new Event(NEW_TASK_EVENT))}>
       <PlusIcon />
@@ -95,7 +100,7 @@ export function TaskBrowser({
       title="No tasks match"
       description="Nothing here fits this search and these filters."
       action={
-        <Button variant="outline" onClick={() => set({ q: null, person: null, status: null })}>
+        <Button variant="outline" onClick={() => set({ q: null, person: null, label: null, status: null })}>
           Clear filters
         </Button>
       }
@@ -123,7 +128,7 @@ export function TaskBrowser({
           <>
             <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
             <TaskViewMenu
-              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name)].filter(Boolean).join(", ")}
+              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name), label && (labels.find((l) => l.id === label)?.name ?? "Deleted label")].filter(Boolean).join(", ")}
               choices={[
                 {
                   label: "View",
@@ -149,6 +154,16 @@ export function TaskBrowser({
                     })),
                   ],
                 },
+                ...(labels.length
+                  ? [
+                      {
+                        label: "Label",
+                        value: label ?? ANY_LABEL,
+                        onChange: (v: string) => set({ label: v === ANY_LABEL ? null : v }),
+                        options: [{ value: ANY_LABEL, label: "Any label" }, ...labels.map((l) => ({ value: l.id, label: <LabelTag label={l} /> }))],
+                      },
+                    ]
+                  : []),
               ]}
             />
             <ProjectPeople projectId={projectId} team={members} inProject={inProject} />

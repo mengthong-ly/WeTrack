@@ -23,7 +23,8 @@ working on, for which client, when is it due, and when does it reach staging and
 - **Better Auth**: `user`, `session`, `account`, `verification`, `organization` (the workspace), `member` (owner/admin/member), `invitation` (unused: email invites are off). `join_code`: one live code per workspace.
 - **project** — a client or product (name, colour, archived). A project _is_ the client.
 - **project_member** — who is in a project. Only they can be assigned its tasks; it doesn't limit who sees the project. Creating a project adds you.
-- **task** — project, optional release, assignee, title, description, type (development/design/bug fix), priority (urgent/normal/no rush), status (not started/in progress/review/blocked/completed), progress 0–100, start date, deadline, completed at.
+- **label** — a project's own category for its tasks (name, hex colour). Names are unique in a project, ignoring case.
+- **task** — project, optional label (one, from its project; deleting the label keeps the task), optional release, assignee, title, description, type (development/design/bug fix), priority (urgent/normal/no rush), status (not started/in progress/review/blocked/completed), progress 0–100, start date, deadline, completed at.
 - **subtask**, **comment** — per task.
 - **release** — one row per version per project with staging planned/actual and production planned/actual. Release dates live only here; a task shows them through its release.
 - **feedback** — one point on a task (note and/or screenshot, stored as `bytea`), author, recipient (the task's assignee when written), resolved at.

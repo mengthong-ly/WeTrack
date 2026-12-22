@@ -15,6 +15,7 @@ import {
   SendIcon,
   ShapesIcon,
   SparklesIcon,
+  TagIcon,
   UsersIcon,
   XIcon,
 } from "lucide-react"
@@ -27,7 +28,7 @@ import { toast } from "sonner"
 
 import { addComment, addSubtask, createTask, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
-import { AvatarStack, LoadMore, ProgressCircle, ProjectDot, StatusIcon, StatusText, UserAvatar } from "@/components/bits"
+import { AvatarStack, LabelTag, LoadMore, ProgressCircle, ProjectDot, StatusIcon, StatusText, UserAvatar } from "@/components/bits"
 import { SideProp } from "@/components/editor-tools"
 import { spring } from "@/components/motion-bits"
 import { Pick } from "@/components/pick"
@@ -60,6 +61,8 @@ function useSynced<T>(value: T) {
   return [local, setLocal] as const
 }
 
+const NO_LABEL = "none"
+
 export type SaveTask = (patch: Parameters<typeof updateTask>[1]) => void
 
 // A task before it exists: edits stay here (sub-tasks queued) until `create`. Nothing is saved earlier, because
@@ -70,10 +73,10 @@ export function useTaskDraft(initial: TaskDetailData, { projects, members, meId 
   const [captured, setCaptured] = useState<Captured>({ title: "" })
   const [creating, startCreate] = useTransition()
 
-  // Moving the draft to another project keeps only the people who are in that one.
+  // Moving the draft to another project keeps only the people who are in that one, and drops the label (it was the old project's).
   const move = (t: TaskDetailData, projectId: string) => {
     const assigneeIds = assigneesAfterMove(t.assigneeIds, memberIdsOf(projects, projectId) ?? t.assigneeIds)
-    return { ...t, projectId, assigneeIds, assigneeId: assigneeIds[0] ?? null }
+    return { ...t, projectId, labelId: null, assigneeIds, assigneeId: assigneeIds[0] ?? null }
   }
   const save: SaveTask = (patch) => setTask((t) => ({ ...(patch.projectId ? move(t, patch.projectId) : t), ...patch }))
 
@@ -105,6 +108,7 @@ export function useTaskDraft(initial: TaskDetailData, { projects, members, meId 
         projectId: task.projectId,
         assigneeId: task.assigneeIds[0] ?? null,
         assigneeIds: task.assigneeIds,
+        labelId: task.labelId,
         type: task.type,
         priority: task.priority,
         status: task.status,
@@ -308,6 +312,7 @@ export function TaskFields({
   members: MemberLite[]
   save: SaveTask
 }) {
+  const labels = projects.find((p) => p.id === task.projectId)?.labels ?? []
   return (
     <>
       <SideProp icon={CalendarIcon} label="Deadline">
@@ -351,6 +356,22 @@ export function TaskFields({
           onChange={(v) => save({ priority: v as TaskPriority })}
           options={priorityOptions}
         />
+      </SideProp>
+      <SideProp icon={TagIcon} label="Label">
+        {labels.length ? (
+          <Pick
+            variant="ghost"
+            aria-label="Label"
+            value={task.labelId ?? NO_LABEL}
+            onChange={(v) => save({ labelId: v === NO_LABEL ? null : v })}
+            options={[
+              { value: NO_LABEL, label: <span className="text-muted-foreground">No label</span> },
+              ...labels.map((l) => ({ value: l.id, label: <LabelTag label={l} /> })),
+            ]}
+          />
+        ) : (
+          <span className="text-muted-foreground">None yet. Add labels in the sidebar.</span>
+        )}
       </SideProp>
       <SideProp icon={UsersIcon} label="Assigned">
         <AssigneePicker

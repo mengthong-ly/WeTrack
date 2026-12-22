@@ -13,6 +13,7 @@ import {
   clientUpdate,
   comment,
   feedback,
+  label,
   meeting,
   member,
   notification,
@@ -42,7 +43,7 @@ import { ago, dateTime } from "@/lib/time"
 export const listProjects = cache(async (orgId: string) =>
   db.query.project.findMany({
     where: and(eq(project.organizationId, orgId), eq(project.archived, false)),
-    with: { members: { columns: { userId: true } } },
+    with: { members: { columns: { userId: true } }, labels: { columns: { id: true, name: true, color: true }, orderBy: asc(label.name) } },
     orderBy: asc(project.name),
   })
 )
@@ -53,12 +54,22 @@ export const toProjectLite = (p: Awaited<ReturnType<typeof listProjects>>[number
   name: p.name,
   color: p.color,
   memberIds: p.members.map((m) => m.userId),
+  labels: p.labels,
 })
 
 // One project in this workspace (archived ones too, so their links still open), or undefined. Cached per request:
 // the project layout, its switcher and the page all ask.
 export const getProject = cache(async (orgId: string, id: string) =>
   db.query.project.findFirst({ where: and(eq(project.id, id), eq(project.organizationId, orgId)) })
+)
+
+// A project's labels, by name (archived projects too). Cached per request: the sidebar and the page both ask.
+export const listLabels = cache(async (orgId: string, projectId: string) =>
+  db
+    .select({ id: label.id, name: label.name, color: label.color })
+    .from(label)
+    .where(and(eq(label.organizationId, orgId), eq(label.projectId, projectId)))
+    .orderBy(asc(label.name))
 )
 
 // A project's named links, in the order they were added.
@@ -164,6 +175,7 @@ const taskWith = {
   assignee: { columns: { id: true, name: true, image: true } },
   assignees: { columns: { userId: true }, with: { user: { columns: { id: true, name: true, image: true } } } },
   release: true,
+  label: { columns: { id: true, name: true, color: true } },
   subtasks: { columns: { status: true } },
 } as const
 
@@ -199,6 +211,7 @@ export async function pageTasks(orgId: string, p: TaskParams, today: string, off
     inArray(task.projectId, liveProjects(orgId)),
     isNull(task.parentId),
     p.projectId ? eq(task.projectId, p.projectId) : undefined,
+    p.label ? eq(task.labelId, p.label) : undefined,
     p.person ? inArray(task.id, db.select({ id: taskAssignee.taskId }).from(taskAssignee).where(eq(taskAssignee.userId, p.person))) : undefined,
     pattern
       ? or(

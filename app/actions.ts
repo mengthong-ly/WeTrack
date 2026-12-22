@@ -18,6 +18,7 @@ import {
   comment,
   feedback,
   joinCode,
+  label,
   logEntry,
   meeting,
   member,
@@ -55,6 +56,7 @@ import { assigneesAfterMove } from "@/lib/project-people"
 import { listSubtasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { getSession, requireMember } from "@/lib/session"
+import { parseHex } from "@/lib/task-labels"
 import { taskFields, taskPatch } from "@/lib/task-schema"
 import { toBrowserTask } from "@/lib/task-view"
 import { hashShareToken, newShareToken } from "@/lib/share"
@@ -337,6 +339,64 @@ export async function setProjectMember(projectId: string, userId: string, invite
   return {}
 }
 
+// ---------- Labels ----------
+
+const labelInput = z.object({
+  name: z.string().trim().min(1, "Name the label.").max(40, "Keep the name under 40 characters."),
+  color: z.string().transform((c, ctx) => parseHex(c) ?? (ctx.addIssue({ code: "custom", message: "That isn't a hex colour. Use # and 6 characters." }), z.NEVER)),
+})
+
+async function ownLabel(orgId: string, id: string) {
+  return db.query.label.findFirst({ where: and(eq(label.id, id), eq(label.organizationId, orgId)) })
+}
+
+// The unique index on (project, lower(name)) refused the write.
+const isDuplicate = (e: unknown) => (e as { cause?: { code?: string } })?.cause?.code === "23505"
+
+export async function createLabel(projectId: string, input: z.input<typeof labelInput>): Promise<Result> {
+  const me = await requireMember()
+  const parsed = labelInput.safeParse(input)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  if (!(await ownProject(me.orgId, projectId))) return { error: "Project not found." }
+  try {
+    const [row] = await db.insert(label).values({ organizationId: me.orgId, projectId, ...parsed.data }).returning({ id: label.id })
+    await audit(me, "label.create", { projectId, targetId: row.id, label: parsed.data.name })
+  } catch (e) {
+    if (isDuplicate(e)) return { error: `This project already has a label called “${parsed.data.name}”.` }
+    throw e
+  }
+  refresh()
+  return {}
+}
+
+export async function updateLabel(id: string, input: z.input<typeof labelInput>): Promise<Result> {
+  const me = await requireMember()
+  const parsed = labelInput.safeParse(input)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const l = await ownLabel(me.orgId, id)
+  if (!l) return { error: "Label not found." }
+  try {
+    await db.update(label).set(parsed.data).where(eq(label.id, id))
+  } catch (e) {
+    if (isDuplicate(e)) return { error: `This project already has a label called “${parsed.data.name}”.` }
+    throw e
+  }
+  await audit(me, "label.update", { projectId: l.projectId, targetId: id, label: parsed.data.name })
+  refresh()
+  return {}
+}
+
+// Its tasks stay, without a label.
+export async function deleteLabel(id: string): Promise<Result> {
+  const me = await requireMember()
+  const l = await ownLabel(me.orgId, id)
+  if (!l) return { error: "Label not found." }
+  await db.delete(label).where(eq(label.id, id))
+  await audit(me, "label.delete", { projectId: l.projectId, targetId: id, label: l.name })
+  refresh()
+  return {}
+}
+
 export async function archiveProject(projectId: string): Promise<Result> {
   return setArchived(projectId, true)
 }
@@ -456,6 +516,7 @@ export async function createTask(
     data.projectId = parent.projectId
   }
   if (!(await ownProject(me.orgId, data.projectId))) return { error: "Project not found." }
+  if (data.labelId && (await ownLabel(me.orgId, data.labelId))?.projectId !== data.projectId) return { error: "That label isn't in this project." }
   const who = await resolveAssignees(me.orgId, data.projectId, data)
   if (who.error) return { error: who.error }
   const { assigneeIds: _ignored, ...fields } = data
@@ -494,6 +555,9 @@ export async function updateTask(taskId: string, patch: z.input<typeof taskPatch
     .map((r) => r.id)
     .sort((a, b) => Number(b === before.assigneeId) - Number(a === before.assigneeId)) // the lead first
   const moving = !!data.projectId && data.projectId !== before.projectId
+  if (data.labelId && (await ownLabel(me.orgId, data.labelId))?.projectId !== (data.projectId ?? before.projectId)) return { error: "That label isn't in this project." }
+  // Labels belong to a project, so a task that moves leaves its label behind.
+  if (moving) data.labelId ??= null
   const who = await resolveAssignees(me.orgId, data.projectId ?? before.projectId, data, moving ? [] : assignedBefore)
   if (who.error) return { error: who.error }
   if (moving && !who.ids) who.ids = assigneesAfterMove(assignedBefore, await projectMemberIds(data.projectId!))

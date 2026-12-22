@@ -162,6 +162,13 @@
       "when": 1797920648849,
       "tag": "0022_project_members",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797924172932,
+      "tag": "0023_labels",
+      "breakpoints": true
     }
   ]
 }

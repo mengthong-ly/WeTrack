@@ -37,6 +37,7 @@ export async function loadTaskDetail(me: Me, id: string) {
     startDate: task.startDate,
     deadline: task.deadline,
     projectId: task.projectId,
+    labelId: task.labelId,
     assigneeId: task.assigneeId,
     assigneeIds: assigneesOf(task).map((u) => u.id),
     health: health(task, today),

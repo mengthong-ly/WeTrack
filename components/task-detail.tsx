@@ -36,6 +36,7 @@ export type TaskDetailData = {
   startDate: string | null
   deadline: string | null
   projectId: string
+  labelId: string | null
   /** The lead assignee. */
   assigneeId: string | null
   /** Everyone it is assigned to, the lead first. */

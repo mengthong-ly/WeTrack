@@ -150,7 +150,7 @@ export function OrgSidebar({ orgName, account }: { orgName?: React.ReactNode; ac
 }
 
 // Task management mode's sidebar: back to all projects, the project, the dark New task button, its sections.
-export function ProjectSidebar({ head, account }: { head: React.ReactNode; account?: React.ReactNode }) {
+export function ProjectSidebar({ head, labels, account }: { head: React.ReactNode; labels: React.ReactNode; account?: React.ReactNode }) {
   return (
     <Sidebar variant="inset" collapsible="icon" data-app-sidebar data-mode="tasks">
       <ModeSwitch>
@@ -173,6 +173,7 @@ export function ProjectSidebar({ head, account }: { head: React.ReactNode; accou
           <Suspense fallback={<NavSkeleton label="Project" rows={4} />}>
             <ProjectNav />
           </Suspense>
+          <Suspense fallback={<NavSkeleton label="Labels" rows={2} />}>{labels}</Suspense>
         </SidebarContent>
         <SidebarFooter>{account}</SidebarFooter>
       </ModeSwitch>
@@ -427,7 +428,9 @@ export function NewTaskHost() {
   useEffect(() => {
     const open = (preset?: NewTaskPreset) => {
       const projectId = preset?.projectId ?? here ?? undefined
-      if (pathname !== "/workspace") return openDraft({ ...preset, projectId })
+      // Adding while the list shows one label: the new task gets it, so it lands in the list you're looking at.
+      const labelId = (projectId === here && new URLSearchParams(window.location.search).get("label")) || undefined
+      if (pathname !== "/workspace") return openDraft({ labelId, ...preset, projectId })
       if (projectId) return router.push(newTaskHref(projectId, preset))
       toast("Pick a project first", { description: "Tasks live inside a project." })
       router.push("/projects")

@@ -19,6 +19,7 @@ export function draftParam(preset: NewTaskPreset) {
   if (preset.priority) q.set("priority", preset.priority)
   if (preset.status) q.set("status", preset.status)
   if (preset.assigneeId) q.set("assigneeId", preset.assigneeId)
+  if (preset.labelId) q.set("labelId", preset.labelId)
   return q.toString()
 }
 
@@ -27,7 +28,8 @@ export function draftParam(preset: NewTaskPreset) {
 // It starts with the preset's person, or you; with nobody when that person isn't in the project.
 export function blankTask(preset: NewTaskPreset, meId: string, projects: ProjectLite[] = []): TaskDetailData {
   const who = preset.assigneeId ?? meId
-  const people = projects.find((p) => p.id === preset.projectId)?.memberIds
+  const project = projects.find((p) => p.id === preset.projectId)
+  const people = project?.memberIds
   const assigneeId = !people || people.includes(who) ? who : null
   return {
     id: "",
@@ -40,6 +42,7 @@ export function blankTask(preset: NewTaskPreset, meId: string, projects: Project
     startDate: null,
     deadline: null,
     projectId: preset.projectId ?? "",
+    labelId: project?.labels.find((l) => l.id === preset.labelId)?.id ?? null,
     assigneeId,
     assigneeIds: assigneeId ? [assigneeId] : [],
     health: "no_deadline",
@@ -61,5 +64,6 @@ export function readDraft(param: string): NewTaskPreset {
     priority: (q.get("priority") ?? undefined) as NewTaskPreset["priority"],
     status: (q.get("status") ?? undefined) as NewTaskPreset["status"],
     assigneeId: q.get("assigneeId") ?? undefined,
+    labelId: q.get("labelId") ?? undefined,
   }
 }
