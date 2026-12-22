@@ -1,5 +1,6 @@
 import { passkey } from "@better-auth/passkey"
 import { betterAuth } from "better-auth"
+import { APIError } from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { nextCookies } from "better-auth/next-js"
 import { emailOTP, organization } from "better-auth/plugins"
@@ -74,6 +75,20 @@ export const auth = betterAuth({
       rpID: new URL(appUrl).hostname,
       rpName: "WeTrack",
       origin: new URL(appUrl).origin,
+      // A passkey replaces the email code, so it must prove who is holding the device (Face ID, Touch ID, a
+      // PIN), not only that someone touched a key. The plugin checks with requireUserVerification: false, so
+      // both hooks refuse a response without it; they run before a passkey is saved or a session made.
+      authenticatorSelection: { userVerification: "required" },
+      registration: {
+        afterVerification: ({ verification }) => {
+          if (!verification.registrationInfo?.userVerified) throw new APIError("BAD_REQUEST", { code: "USER_NOT_VERIFIED", message: "Use a passkey that asks for Face ID, Touch ID or a PIN." })
+        },
+      },
+      authentication: {
+        afterVerification: ({ verification }) => {
+          if (!verification.authenticationInfo.userVerified) throw new APIError("UNAUTHORIZED", { code: "USER_NOT_VERIFIED", message: "Use a passkey that asks for Face ID, Touch ID or a PIN." })
+        },
+      },
     }),
     nextCookies(),
   ],
