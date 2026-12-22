@@ -431,7 +431,11 @@ Recurring one-offs to copy, not reinvent:
   canvas the controls are white pills: `authField` (`h-11 rounded-full bg-card shadow-sm`, label `pl-4` muted) and
   `authButton` (`h-11 rounded-full`, `active:scale-97`). "Continue with Google" is a white pill above an "or with email"
   divider (`h-px flex-1 bg-foreground/10` on either side); Google's mark keeps its own colours: third-party brand marks
-  are the one exception to "no raw hex". A pending button shows the shadcn `Spinner` and says what it's doing ("Sending
+  are the one exception to "no raw hex". Under it, the same white pill "Sign in with a passkey" (`KeyRoundIcon`; "Waiting
+  for your passkey…" while the browser asks), shown whether or not Google is on; saved passkeys also appear in the email
+  field's autofill (`autocomplete="email webauthn"`). A cancelled passkey prompt says nothing; other failures use the
+  one-line error under the email field. Signed-in people add one from the user menu ("Add a passkey", toast "Passkey
+  added"). A pending button shows the shadcn `Spinner` and says what it's doing ("Sending
   code…", "Signing in…"); only the button that was pressed changes. Email sign-in is two steps: email + "Send code", then
   "Check your email" (naming the address and the 5-minute expiry), six separate `size-12 rounded-row bg-card` `InputOTP`
   slots that sign in on the sixth digit, the "Sign in" button, and "Use another email" / "Resend code" as muted link

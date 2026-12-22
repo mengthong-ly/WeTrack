@@ -1,6 +1,6 @@
 "use client"
 
-import { MoonIcon, SunIcon } from "lucide-react"
+import { KeyRoundIcon, MoonIcon, SunIcon } from "lucide-react"
 import { motion, useAnimate, useReducedMotion } from "motion/react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
@@ -13,7 +13,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { authClient } from "@/lib/auth-client"
+import { PASSKEY_CANCELLED, authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 // Seconds before "Resend code" works again (the plugin allows 3 codes a minute per address).
@@ -23,6 +23,18 @@ const RESEND_WAIT = 30
 export const authField = "h-11 rounded-full border-transparent bg-card px-4 shadow-sm dark:bg-card"
 export const authButton = "h-11 rounded-full px-5 transition-[background-color,scale] active:scale-97"
 const linkButton = "h-auto p-0 text-muted-foreground disabled:opacity-100"
+// The white pills above "or with email" (Google, passkey).
+const altButton = "border-transparent bg-card shadow-sm hover:bg-card/70 dark:border-transparent dark:bg-card dark:hover:bg-card/70"
+
+// What a failed passkey sign-in says, by the error code from authClient.signIn.passkey. null says nothing.
+function passkeyError(code: string | undefined): string | null {
+  // Closing the browser's prompt is a choice, not a failure. The browser reports it as NotAllowedError, which
+  // @simplewebauthn passes through as ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY (it also covers a timed-out prompt).
+  if (code && PASSKEY_CANCELLED.has(code)) return null
+  if (code === "PASSKEY_NOT_FOUND") return "That passkey isn't linked to a WeTrack account. Sign in with your email, then add it again."
+  // The email code always works, so every other failure points there.
+  return "Couldn't sign in with a passkey. Use your email instead."
+}
 
 // Email, then the 6-digit code we send to it. The first sign-in creates the account, so there's
 // no separate sign-up.
@@ -37,7 +49,7 @@ export function AuthForm({ google }: { google: boolean }) {
   const [dir, setDir] = useState(0)
   const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState<"google" | "send" | "verify" | null>(null)
+  const [pending, setPending] = useState<"google" | "passkey" | "send" | "verify" | null>(null)
   const [wait, setWait] = useState(0)
 
   useEffect(() => {
@@ -45,6 +57,25 @@ export function AuthForm({ google }: { google: boolean }) {
     const id = setTimeout(() => setWait(wait - 1), 1000)
     return () => clearTimeout(id)
   }, [wait])
+
+  // Saved passkeys show in the email field's autofill (Safari, Chrome); picking one signs in. The request waits
+  // in the background, so its failures (another request replacing it, leaving the page) say nothing.
+  useEffect(() => {
+    if (!window.PublicKeyCredential?.isConditionalMediationAvailable) return
+    void PublicKeyCredential.isConditionalMediationAvailable().then((ok) => {
+      if (!ok) return
+      void authClient.signIn.passkey({ autoFill: true }).then((res) => {
+        if (!res.error) signedIn()
+      })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit to the page
+  }, [])
+
+  // Home sends anyone without a workspace on to /onboarding. pending stays set until the next page shows.
+  function signedIn() {
+    router.push("/")
+    router.refresh()
+  }
 
   // Coming back from Google's page restores this one from the back/forward cache, still pending.
   useEffect(() => {
@@ -93,9 +124,19 @@ export function AuthForm({ google }: { google: boolean }) {
       if (!reduce) animate(slots.current, { x: [0, -8, 7, -5, 3, 0] }, { duration: 0.35, ease: "easeOut" })
       return
     }
-    // Home sends anyone without a workspace on to /onboarding. pending stays set until the next page shows.
-    router.push("/")
-    router.refresh()
+    signedIn()
+  }
+
+  async function withPasskey() {
+    setPending("passkey")
+    setError(null)
+    const res = await authClient.signIn.passkey()
+    if (res.error) {
+      setPending(null)
+      setError(passkeyError("code" in res.error ? res.error.code : undefined))
+      return
+    }
+    signedIn()
   }
 
   async function withGoogle() {
@@ -202,24 +243,20 @@ export function AuthForm({ google }: { google: boolean }) {
           <AuthHeading title="Welcome to WeTrack">Sign in or create an account with your email.</AuthHeading>
           <div className="flex flex-col gap-4">
             {google && (
-              <>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className={cn(authButton, "border-transparent bg-card shadow-sm hover:bg-card/70 dark:border-transparent dark:bg-card dark:hover:bg-card/70", busy("google"))}
-                  disabled={!!pending}
-                  onClick={withGoogle}
-                >
-                  {pending === "google" ? <Spinner aria-hidden /> : <GoogleIcon />}
-                  Continue with Google
-                </Button>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-foreground/10" />
-                  or with email
-                  <span className="h-px flex-1 bg-foreground/10" />
-                </div>
-              </>
+              <Button variant="outline" size="lg" className={cn(authButton, altButton, busy("google"))} disabled={!!pending} onClick={withGoogle}>
+                {pending === "google" ? <Spinner aria-hidden /> : <GoogleIcon />}
+                Continue with Google
+              </Button>
             )}
+            <Button variant="outline" size="lg" className={cn(authButton, altButton, busy("passkey"))} disabled={!!pending} onClick={withPasskey}>
+              {pending === "passkey" ? <Spinner aria-hidden /> : <KeyRoundIcon aria-hidden />}
+              {pending === "passkey" ? "Waiting for your passkey…" : "Sign in with a passkey"}
+            </Button>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-foreground/10" />
+              or with email
+              <span className="h-px flex-1 bg-foreground/10" />
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="email" className="pl-4 font-normal text-muted-foreground">
                 Email
@@ -230,7 +267,7 @@ export function AuthForm({ google }: { google: boolean }) {
                 inputMode="email"
                 required
                 maxLength={254}
-                autoComplete="email"
+                autoComplete="email webauthn"
                 autoFocus
                 placeholder="you@company.com"
                 value={email}
