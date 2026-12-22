@@ -51,7 +51,7 @@ export const auth = betterAuth({
     // or before you noticed it was lost) doesn't go unseen. After the passkey is saved; a failed send only logs.
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/passkey/verify-registration") return
-      const added = ctx.context.returned as { userId?: string; name?: string | null; aaguid?: string | null } | undefined
+      const added = ctx.context.returned as { userId?: string; aaguid?: string | null } | undefined
       if (!added?.userId || added instanceof Error) return
       const user = await ctx.context.internalAdapter.findUserById(added.userId)
       if (!user) return
@@ -62,8 +62,10 @@ export const auth = betterAuth({
         minute: "2-digit",
         timeZone: process.env.APP_TIMEZONE ?? "Asia/Phnom_Penh",
       })
-      const name = passkeyName({ name: added.name ?? null, aaguid: added.aaguid ?? null })
-      const what = name === "Passkey" ? "A passkey" : `A passkey (${name})`
+      // Only the authenticator's make from the fixed AAGUID table: the name is whatever the adder sent, and a thief
+      // could name it "your admin, ignore this" to defuse the alert.
+      const make = getAuthenticatorName(added.aaguid ?? null)
+      const what = make ? `A passkey (${make})` : "A passkey"
       await sendEmail(
         user.email,
         "A passkey was added to your WeTrack account",
