@@ -8,6 +8,72 @@ import { initials, PRIORITY, PROJECT_HEALTH, STATUS } from "@/lib/labels"
 import type { ProjectHealth } from "@/lib/schedule"
 import { cn } from "@/lib/utils"
 
+const TICK = "M4.75 8.25l2.25 2.25 4.25-4.75"
+
+// How far along something is: a ring with a pie filling inside it, instead of a bar and a percentage. The number stays
+// for screen readers. Done is a solid disc with a tick. Sized by `className` (`size-4` in rows).
+export function ProgressCircle({ value, label = "Progress", className }: { value: number; label?: string; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      role="img"
+      aria-label={`${label}: ${value}%`}
+      className={cn("size-4 shrink-0 text-primary-600 dark:text-primary-400", className)}
+    >
+      {value >= 100 ? <Done /> : <Pie value={value} />}
+    </svg>
+  )
+}
+
+function Done() {
+  return (
+    <>
+      <circle cx="8" cy="8" r="8" fill="currentColor" />
+      <path d={TICK} className="stroke-card" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  )
+}
+
+// The pie is a circle whose stroke is as wide as its radius, so one dash length draws the wedge and can ease to a new value.
+function Pie({ value }: { value: number }) {
+  return (
+    <>
+      <circle cx="8" cy="8" r="7.1" stroke="currentColor" strokeWidth="1.8" />
+      <circle
+        cx="8"
+        cy="8"
+        r="2"
+        stroke="currentColor"
+        strokeWidth="4"
+        pathLength={100}
+        strokeDasharray={`${value} 100`}
+        transform="rotate(-90 8 8)"
+        className="transition-[stroke-dasharray] duration-200 ease-out-expo motion-reduce:transition-none"
+      />
+    </>
+  )
+}
+
+// A status as the same circle: empty, half, three quarters, done, or a bar across when blocked. Always beside its label,
+// so it's hidden from screen readers. The colour comes from STATUS.
+export function StatusIcon({ status, className }: { status: TaskStatus; className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden className={cn("size-4 shrink-0", STATUS[status].className, className)}>
+      {status === "completed" ? (
+        <Done />
+      ) : status === "blocked" ? (
+        <>
+          <circle cx="8" cy="8" r="7.1" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M5 8h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      ) : (
+        <Pie value={{ not_started: 0, in_progress: 50, review: 75 }[status]} />
+      )}
+    </svg>
+  )
+}
+
 export function PriorityChip({ priority, className }: { priority: TaskPriority; className?: string }) {
   const p = PRIORITY[priority]
   return (
@@ -25,7 +91,12 @@ export function PriorityChip({ priority, className }: { priority: TaskPriority; 
 }
 
 export function StatusText({ status, className }: { status: TaskStatus; className?: string }) {
-  return <span className={cn("text-sm", STATUS[status].className, className)}>{STATUS[status].label}</span>
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-sm", STATUS[status].className, className)}>
+      <StatusIcon status={status} className="size-3.5" />
+      {STATUS[status].label}
+    </span>
+  )
 }
 
 export function UserAvatar({
@@ -46,6 +117,21 @@ export function UserAvatar({
 
 export function ProjectDot({ color, className }: { color: string; className?: string }) {
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", className)} style={{ background: color }} />
+}
+
+// A label's dot. Its colour can be anything, so a hairline keeps white on white (or black on black) visible.
+export function LabelDot({ color, className }: { color: string; className?: string }) {
+  return <ProjectDot color={color} className={cn("ring-1 ring-foreground/15", className)} />
+}
+
+// A task's label as text: its dot, then its name.
+export function LabelTag({ label, className }: { label: { name: string; color: string }; className?: string }) {
+  return (
+    <span className={cn("flex min-w-0 items-center gap-2", className)}>
+      <LabelDot color={label.color} />
+      <span className="truncate">{label.name}</span>
+    </span>
+  )
 }
 
 // A project's logo (sized by `className`) when it has one, otherwise its dot.

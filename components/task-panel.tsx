@@ -1,12 +1,13 @@
 "use client"
 
-// What the right panel shows: a task (?task=) or a new task's draft (?new=).
+// What the right panel shows: a task (?task=), a new task's draft (?new=) or, on a project's Tasks page with neither,
+// the project itself (`aside`).
 
 import type { Editor } from "@tiptap/react"
 import { ArrowUpIcon, ChevronDownIcon, ChevronLeftIcon, ChevronUpIcon, LinkIcon, Maximize2Icon, XIcon } from "lucide-react"
 import { motion } from "motion/react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
 
@@ -14,7 +15,7 @@ import { deleteTask, markTaskSeen, setFeedbackResolved, updateTask } from "@/app
 import { TaskMenu } from "@/components/task-menu"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { closePanel, DetailPanel, openTask, useNeighbours, usedKeyboard, usePanelKeys } from "@/components/detail-panel"
+import { closePanel, DetailPanel, openTask, useNeighbours, useRoomy, usedKeyboard, usePanelKeys } from "@/components/detail-panel"
 import { setSearchParams } from "@/components/data-table"
 import { SideSection } from "@/components/editor-tools"
 import type { FeedbackItem } from "@/components/feedback"
@@ -41,31 +42,36 @@ const iconButton =
 
 // `projects` is a new array on every server render, which every action triggers (revalidatePath). The open task
 // refetches when it changes, so edits made in the list show here.
-export function TaskPanel({ projects, members, meId }: Lists) {
+export function TaskPanel({ projects, members, meId, aside }: Lists & { aside?: React.ReactNode }) {
   const search = useSearchParams()
   const taskId = search.get("task")
   const draft = search.get("new")
   const open = !!(taskId || draft)
+  const roomy = useRoomy()
+  const onTasks = /^\/projects\/[^/]+\/tasks$/.test(usePathname())
+  const home = !open && roomy && onTasks && !!aside
   // Kept while the panel fades out.
   const [shown, setShown] = useState({ taskId, draft })
-  if (open && (shown.taskId !== taskId || shown.draft !== draft)) setShown({ taskId, draft })
+  if ((open || home) && (shown.taskId !== taskId || shown.draft !== draft)) setShown({ taskId, draft })
   usePanelKeys(taskId, open)
 
   return (
-    <DetailPanel open={open} label={shown.draft ? "New task" : "Task"} onClose={closePanel}>
+    <DetailPanel open={open || home} resting={!shown.draft && !shown.taskId} label={shown.draft ? "New task" : shown.taskId ? "Task" : "Project"} onClose={closePanel}>
       <div className="relative">
-      {!shown.draft && <Arrows taskId={shown.taskId} />}
+      {!shown.draft && shown.taskId && <Arrows taskId={shown.taskId} />}
       {/* Keyed, so one task's fields, editor and fetch never carry into another; it only crossfades. */}
       <motion.div
-        key={shown.draft ?? shown.taskId}
+        key={shown.draft ?? shown.taskId ?? "project"}
         initial={usedKeyboard() ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.12 }}
       >
         {shown.draft ? (
           <Draft preset={shown.draft} projects={projects} members={members} meId={meId} />
+        ) : shown.taskId ? (
+          <LoadedTask taskId={shown.taskId} rev={projects} />
         ) : (
-          shown.taskId && <LoadedTask taskId={shown.taskId} rev={projects} />
+          aside
         )}
       </motion.div>
       </div>
@@ -298,7 +304,7 @@ function Feedback({ items, projectId, onResolve }: { items: FeedbackItem[]; proj
 
 // New task: the same panel before the task exists. Nothing is saved until Enter or "Add task".
 function Draft({ preset, projects, members, meId }: Lists & { preset: string }) {
-  const draft = useTaskDraft(blankTask(readDraft(preset), meId), { projects, members, meId })
+  const draft = useTaskDraft(blankTask(readDraft(preset), meId, projects), { projects, members, meId })
   const body = useRef<Editor>(null)
   const addRef = useRef<HTMLInputElement>(null)
   const create = () =>

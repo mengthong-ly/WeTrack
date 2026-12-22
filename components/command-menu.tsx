@@ -5,7 +5,7 @@ import {
   CalendarDaysIcon,
   CornerDownLeftIcon,
   FolderIcon,
-  LayoutGridIcon,
+  SparklesIcon,
   ListChecksIcon,
   type LucideIcon,
   MessageSquareQuoteIcon,
@@ -29,7 +29,7 @@ import type { TaskPriority, TaskStatus } from "@/lib/db/enums"
 import { STATUS } from "@/lib/labels"
 import type { MemberLite, ProjectLite } from "@/lib/options"
 import type { TaskIndexRow } from "@/lib/queries"
-import { feedbackHref, projectHref, projectIdFromPath, taskHref, tasksHref, updatesHref } from "@/lib/routes"
+import { feedbackHref, highlightsHref, projectHref, projectIdFromPath, taskHref, tasksHref, updatesHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
 // Fired by C, the sidebar's New task, ⌘K and panels; NewTaskHost opens the New task page with the detail as its preset.
@@ -38,7 +38,7 @@ export const NEW_TASK_EVENT = "wetrack:new-task"
 export const SEARCH_EVENT = "wetrack:search"
 // Fields a caller can fill in before the page opens (a priority group's "Add task", a 3D station's "New task").
 // `projectId` picks the project; without one, NewTaskHost uses the project you're in.
-export type NewTaskPreset = { priority?: TaskPriority; status?: TaskStatus; projectId?: string; assigneeId?: string }
+export type NewTaskPreset = { priority?: TaskPriority; status?: TaskStatus; projectId?: string; assigneeId?: string; labelId?: string }
 
 type Item = {
   id: string
@@ -109,8 +109,8 @@ export function CommandMenu({
         run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       },
       ...inProject([
-        { id: "overview", group: "Go to", label: "Overview", icon: icon(LayoutGridIcon), keywords: "project home", run: go(projectHref(here ?? "")) },
-        { id: "tasks", group: "Go to", label: "Tasks", icon: icon(ListChecksIcon), keywords: "list", run: go(tasksHref(here ?? "")) },
+        { id: "tasks", group: "Go to", label: "Tasks", icon: icon(ListChecksIcon), keywords: "list project home", run: go(tasksHref(here ?? "")) },
+        { id: "highlights", group: "Go to", label: "Highlights", icon: icon(SparklesIcon), keywords: "posts feed blog news", run: go(highlightsHref(here ?? "")) },
         { id: "feedback", group: "Go to", label: "Feedback", icon: icon(MessageSquareQuoteIcon), keywords: "review notes screenshots", run: go(feedbackHref(here ?? "")) },
         { id: "updates", group: "Go to", label: "Client updates", icon: icon(SendIcon), keywords: "report client", run: go(updatesHref(here ?? "")) },
       ]),

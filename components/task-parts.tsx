@@ -15,6 +15,7 @@ import {
   SendIcon,
   ShapesIcon,
   SparklesIcon,
+  TagIcon,
   UsersIcon,
   XIcon,
 } from "lucide-react"
@@ -27,7 +28,7 @@ import { toast } from "sonner"
 
 import { addComment, addSubtask, createTask, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
-import { AvatarStack, LoadMore, ProjectDot, StatusText, UserAvatar } from "@/components/bits"
+import { AvatarStack, LabelTag, LoadMore, ProgressCircle, ProjectDot, StatusIcon, StatusText, UserAvatar } from "@/components/bits"
 import { SideProp } from "@/components/editor-tools"
 import { spring } from "@/components/motion-bits"
 import { Pick } from "@/components/pick"
@@ -38,14 +39,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { TaskPriority, TaskStatus, TaskType } from "@/lib/db/enums"
 import { uploadTo } from "@/lib/image"
 import { formatDate, HEALTH, PRIORITY, RELEASE_STAGE, STATUS } from "@/lib/labels"
-import { type MemberLite, priorityOptions, type ProjectLite, statusOptions, typeOptions } from "@/lib/options"
+import { memberIdsOf, type MemberLite, priorityOptions, type ProjectLite, statusOptions, typeOptions } from "@/lib/options"
+import { assignable, assigneesAfterMove } from "@/lib/project-people"
 import { type Captured, parseCapture } from "@/lib/quick-capture"
 import { taskHref } from "@/lib/routes"
 import { useFeed } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
 
-// Tiptap loads after the page; until then read-only text shows as written.
-export const RichText = dynamic(() => import("@/components/rich-text").then((m) => m.RichText))
+// Tiptap loads after the page; until then read-only text shows as written. `loading` also
+// gives it its own Suspense boundary: without one, the first editor on a page hides everything up to the nearest one.
+export const RichText = dynamic(() => import("@/components/rich-text").then((m) => m.RichText), { loading: () => <div className="h-6" /> })
 
 // Local state that follows the server: an edit made elsewhere (the list, the panel) replaces what's shown.
 function useSynced<T>(value: T) {
@@ -58,6 +61,8 @@ function useSynced<T>(value: T) {
   return [local, setLocal] as const
 }
 
+const NO_LABEL = "none"
+
 export type SaveTask = (patch: Parameters<typeof updateTask>[1]) => void
 
 // A task before it exists: edits stay here (sub-tasks queued) until `create`. Nothing is saved earlier, because
@@ -68,18 +73,26 @@ export function useTaskDraft(initial: TaskDetailData, { projects, members, meId 
   const [captured, setCaptured] = useState<Captured>({ title: "" })
   const [creating, startCreate] = useTransition()
 
-  const save: SaveTask = (patch) => setTask((t) => ({ ...t, ...patch }))
+  // Moving the draft to another project keeps only the people who are in that one, and drops the label (it was the old project's).
+  const move = (t: TaskDetailData, projectId: string) => {
+    const assigneeIds = assigneesAfterMove(t.assigneeIds, memberIdsOf(projects, projectId) ?? t.assigneeIds)
+    return { ...t, projectId, labelId: null, assigneeIds, assigneeId: assigneeIds[0] ?? null }
+  }
+  const save: SaveTask = (patch) => setTask((t) => ({ ...(patch.projectId ? move(t, patch.projectId) : t), ...patch }))
 
   // Quick capture: "#project @person due fri !urgent" in the new title fills the fields as you type.
   // Only fields whose token changed are applied, so picking a value by hand afterwards sticks.
   function onTitle(text: string) {
-    const next = parseCapture(text, { projects, members, meId, today: format(new Date(), "yyyy-MM-dd") })
+    // "@person" finds only the project's people, so the project in the title is read first.
+    const ctx = { projects, members, meId, today: format(new Date(), "yyyy-MM-dd") }
+    const inProject = memberIdsOf(projects, parseCapture(text, ctx).projectId ?? task.projectId)
+    const next = parseCapture(text, { ...ctx, members: assignable(members, inProject) })
     const patch: Partial<TaskDetailData> = { title: text }
     if (next.projectId && next.projectId !== captured.projectId) patch.projectId = next.projectId
     if (next.assigneeId && next.assigneeId !== captured.assigneeId) { patch.assigneeId = next.assigneeId; patch.assigneeIds = [next.assigneeId] }
     if (next.priority && next.priority !== captured.priority) patch.priority = next.priority
     if (next.deadline && next.deadline !== captured.deadline) patch.deadline = next.deadline
-    setTask((t) => ({ ...t, ...patch }))
+    setTask((t) => ({ ...(patch.projectId ? move(t, patch.projectId) : t), ...patch }))
     setCaptured(next)
   }
 
@@ -95,6 +108,7 @@ export function useTaskDraft(initial: TaskDetailData, { projects, members, meId 
         projectId: task.projectId,
         assigneeId: task.assigneeIds[0] ?? null,
         assigneeIds: task.assigneeIds,
+        labelId: task.labelId,
         type: task.type,
         priority: task.priority,
         status: task.status,
@@ -164,7 +178,7 @@ export function RoundCheck({ checked, label, ...props }: { checked: boolean; lab
       aria-pressed={checked}
       className={cn(
         "relative z-10 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] outline-none transition-[background-color,border-color,scale] focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-90",
-        checked ? "border-foreground bg-foreground text-background" : "border-foreground/30 hover:border-foreground/60"
+        checked ? "border-primary bg-primary text-primary-foreground" : "border-foreground/30 hover:border-foreground/60"
       )}
     >
       {checked && (
@@ -279,9 +293,9 @@ function ProgressSlider({ value, disabled, onSave }: { value: number; disabled?:
         onChange={(e) => setV(Number(e.target.value))}
         onPointerUp={() => v !== value && onSave(v)}
         onKeyUp={() => v !== value && onSave(v)}
-        className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-foreground/10 accent-foreground disabled:cursor-not-allowed"
+        className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-foreground/10 accent-primary disabled:cursor-not-allowed"
       />
-      <span className="w-10 shrink-0 text-right tabular">{disabled ? 100 : v}%</span>
+      <ProgressCircle value={disabled ? 100 : v} className="size-5" />
     </div>
   )
 }
@@ -298,6 +312,7 @@ export function TaskFields({
   members: MemberLite[]
   save: SaveTask
 }) {
+  const labels = projects.find((p) => p.id === task.projectId)?.labels ?? []
   return (
     <>
       <SideProp icon={CalendarIcon} label="Deadline">
@@ -342,10 +357,27 @@ export function TaskFields({
           options={priorityOptions}
         />
       </SideProp>
+      <SideProp icon={TagIcon} label="Label">
+        {labels.length ? (
+          <Pick
+            variant="ghost"
+            aria-label="Label"
+            value={task.labelId ?? NO_LABEL}
+            onChange={(v) => save({ labelId: v === NO_LABEL ? null : v })}
+            options={[
+              { value: NO_LABEL, label: <span className="text-muted-foreground">No label</span> },
+              ...labels.map((l) => ({ value: l.id, label: <LabelTag label={l} /> })),
+            ]}
+          />
+        ) : (
+          <span className="text-muted-foreground">None yet. Add labels in the sidebar.</span>
+        )}
+      </SideProp>
       <SideProp icon={UsersIcon} label="Assigned">
         <AssigneePicker
           className="-ml-2.5 w-auto min-w-0 max-w-full"
           members={members}
+          inProject={memberIdsOf(projects, task.projectId)}
           value={task.assigneeIds}
           onChange={(assigneeIds) => save({ assigneeIds })}
         />
@@ -357,7 +389,15 @@ export function TaskFields({
           className={STATUS[task.status].className}
           value={task.status}
           onChange={(v) => save({ status: v as TaskStatus })}
-          options={statusOptions}
+          options={statusOptions.map((o) => ({
+            ...o,
+            label: (
+              <span className="flex items-center gap-2">
+                <StatusIcon status={o.value} />
+                {o.label}
+              </span>
+            ),
+          }))}
         />
       </SideProp>
       <SideProp icon={GaugeIcon} label="Progress">
@@ -581,7 +621,7 @@ export function Comments({ taskId, comments, total }: { taskId: string; comments
           disabled={pending}
           aria-label="Send comment"
           title="Send (⌘↵)"
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background transition-[opacity,scale] hover:opacity-90 active:scale-95 disabled:opacity-50"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-[opacity,scale] hover:opacity-90 active:scale-95 disabled:opacity-50"
         >
           <SendIcon className="size-4" />
         </button>

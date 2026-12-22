@@ -10,7 +10,7 @@ import { createHash } from "node:crypto"
 import { sql } from "drizzle-orm"
 
 import { db } from "../lib/db"
-import { activity, member, organization, project, shareLink, task, taskAssignee, user } from "../lib/db/schema"
+import { activity, member, organization, project, projectMember, shareLink, task, taskAssignee, user } from "../lib/db/schema"
 import type { TaskPriority, TaskStatus } from "../lib/db/enums"
 
 if (!/demo/.test(new URL(process.env.DATABASE_URL!).pathname)) throw new Error("DATABASE_URL must point at a *demo* database.")
@@ -71,6 +71,11 @@ const rows: Row[] = [
   ["Design tokens clean-up", "Internal tools", "u-demo", "not_started", "no_rush", null, 0, 10],
   ["Error alerts to chat", "Internal tools", "u-demo", "completed", "normal", -2, 100, 2],
 ]
+
+// In each project: Sophea and whoever has tasks there, which leaves someone to invite.
+await db.insert(projectMember).values(
+  projects.flatMap((p) => [...new Set(["u-demo", ...rows.flatMap((r) => (r[1] === p.name && r[2] ? [r[2]] : []))])].map((userId) => ({ projectId: p.id, userId })))
+)
 
 for (const [title, proj, assigneeId, status, priority, due, progress, quiet] of rows) {
   const [t] = await db

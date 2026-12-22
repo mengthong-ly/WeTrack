@@ -31,7 +31,7 @@ export function PillTabs({
         const className = cn(
           "relative flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-sm whitespace-nowrap transition-colors",
           it.active
-            ? "text-background"
+            ? "text-primary-foreground"
             : "text-muted-foreground hover:text-foreground"
         )
         const inner = (
@@ -39,7 +39,7 @@ export function PillTabs({
             {it.active && (
               <motion.span
                 layoutId={`pill-${id}`}
-                className="absolute inset-0 rounded-full bg-foreground"
+                className="absolute inset-0 rounded-full bg-primary"
                 transition={spring}
               />
             )}

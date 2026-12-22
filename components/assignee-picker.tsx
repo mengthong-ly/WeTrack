@@ -3,26 +3,31 @@
 import { ChevronDownIcon } from "lucide-react"
 
 import { AvatarStack, UserAvatar } from "@/components/bits"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { MemberLite } from "@/lib/options"
+import { assignable } from "@/lib/project-people"
 import { cn } from "@/lib/utils"
 
-// Who a task goes to: a menu of the team with a tick per person, so one task can belong to several. The first person
+// Who a task goes to: a menu of the project's people with a tick per person, so one task can belong to several. The first person
 // ticked is the lead. The trigger shows their avatars (or "Unassigned") and reads like the table's other inline controls.
 export function AssigneePicker({
   members,
+  inProject,
   value,
   onChange,
   className,
   "aria-label": ariaLabel = "Assignees",
 }: {
   members: MemberLite[]
+  /** The people in the task's project: only they are offered (plus whoever is already on the task). */
+  inProject?: string[]
   value: string[]
   onChange: (ids: string[]) => void
   className?: string
   "aria-label"?: string
 }) {
   const chosen = value.map((id) => members.find((m) => m.id === id)).filter((m): m is MemberLite => !!m)
+  const offered = assignable(members, inProject, value)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -44,7 +49,10 @@ export function AssigneePicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuGroup>
-          {members.map((m) => (
+          {offered.length === 0 && (
+            <DropdownMenuLabel className="max-w-56 font-normal">Nobody is in this project yet. Invite people from its Tasks page.</DropdownMenuLabel>
+          )}
+          {offered.map((m) => (
             <DropdownMenuCheckboxItem
               key={m.id}
               checked={value.includes(m.id)}

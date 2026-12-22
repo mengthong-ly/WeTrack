@@ -63,12 +63,11 @@ export function setSort(q: URLSearchParams, s: Sort<string>) {
   if (s.dir === "desc") q.set("dir", "desc")
 }
 
-// Feedback table URL params (?who=, ?fixed=1, ?sort=, ?page=), read the same way on the server and the client. The table
+// Feedback URL params (?who=, ?fixed=1, ?page=), read the same way on the server and the client. The feed
 // is one project's, from the route; `project` is set in the key so /api/feedback knows which. `who` is
-// always in the key: with no ?who= the table opens on "For me" when there's something to fix, else "Everyone",
+// always in the key: with no ?who= the feed opens on "For me" when there's something to fix, else "Everyone",
 // and the client pins that choice into the URL so a later server render keeps the same tab.
 export const FEEDBACK_WHO = ["mine", "given", "all"] as const
-export const FEEDBACK_SORTS = ["task", "for", "from", "given"] as const
 export type FeedbackWho = (typeof FEEDBACK_WHO)[number]
 
 export function readFeedbackParams(params: URLSearchParams, fallback: FeedbackWho) {
@@ -78,7 +77,6 @@ export function readFeedbackParams(params: URLSearchParams, fallback: FeedbackWh
     projectId: params.get("project") ?? "",
     fixed: params.get("fixed") === "1",
     page: readPage(params),
-    ...readSort(params, FEEDBACK_SORTS),
   }
 }
 export type FeedbackParams = ReturnType<typeof readFeedbackParams>
@@ -86,7 +84,6 @@ export type FeedbackParams = ReturnType<typeof readFeedbackParams>
 export function feedbackKey(p: FeedbackParams) {
   const q = new URLSearchParams({ project: p.projectId, who: p.who })
   if (p.fixed) q.set("fixed", "1")
-  setSort(q, p)
   if (p.page > 1) q.set("page", String(p.page))
   return q.toString()
 }

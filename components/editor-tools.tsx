@@ -196,7 +196,7 @@ function TextSettings({ prefs }: { prefs: EditorPrefs }) {
             type="button"
             aria-pressed={prefs.font === f.value}
             onClick={() => set({ font: f.value })}
-            className="flex h-18 flex-col items-center justify-center gap-0.5 rounded-row bg-muted/60 text-foreground outline-none transition-[background-color,color,scale] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-97 aria-pressed:bg-foreground aria-pressed:text-background"
+            className="flex h-18 flex-col items-center justify-center gap-0.5 rounded-row bg-muted/60 text-foreground outline-none transition-[background-color,color,scale] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-97 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           >
             <span className={cn("text-2xl leading-none", f.className)}>Aa</span>
             <span className="text-xs opacity-70">{f.label}</span>

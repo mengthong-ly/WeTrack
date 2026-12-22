@@ -3,7 +3,8 @@ import { Suspense } from "react"
 
 import { Account, Frame } from "@/app/(app)/frame"
 import { ProjectSidebar, ProjectSidebarHead } from "@/components/app-sidebar"
-import { getProject } from "@/lib/queries"
+import { ProjectLabels } from "@/components/project-labels"
+import { getProject, listLabels } from "@/lib/queries"
 import { requireMember } from "@/lib/session"
 import { attachmentSrc } from "@/lib/utils"
 
@@ -21,6 +22,7 @@ export default function ProjectLayout({ children, params }: LayoutProps<"/projec
               <Head projectId={projectId} />
             </Suspense>
           }
+          labels={<Labels projectId={projectId} />}
           account={<Account />}
         />
       }
@@ -41,4 +43,10 @@ async function Head({ projectId }: { projectId: Promise<string> }) {
       archived={project.archived}
     />
   )
+}
+
+async function Labels({ projectId }: { projectId: Promise<string> }) {
+  const me = await requireMember()
+  const id = await projectId
+  return <ProjectLabels projectId={id} labels={await listLabels(me.orgId, id)} />
 }

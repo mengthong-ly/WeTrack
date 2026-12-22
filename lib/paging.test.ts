@@ -31,7 +31,7 @@ test("pageWindow: every page up to 7, then a fixed 7 slots with gaps as null", (
 
 test("feedback params: page in the key only when past the first", () => {
   const p = readFeedbackParams(new URLSearchParams("project=p1&who=mine&page=2"), "all")
-  assert.deepEqual(p, { who: "mine", projectId: "p1", fixed: false, page: 2, sort: null, dir: "asc" })
+  assert.deepEqual(p, { who: "mine", projectId: "p1", fixed: false, page: 2 })
   assert.equal(feedbackKey(p), "project=p1&who=mine&page=2")
   assert.equal(feedbackKey({ ...p, page: 1 }), "project=p1&who=mine")
 })
@@ -64,9 +64,7 @@ test("nextSort: a new column starts ascending, then descending, then back to the
   assert.deepEqual(sortParams(off), { sort: null, dir: null })
 })
 
-test("sorted keys carry the sort, and feedback reads its columns", () => {
-  const p = readFeedbackParams(new URLSearchParams("project=p1&who=all&sort=given&dir=desc"), "all")
-  assert.equal(feedbackKey(p), "project=p1&who=all&sort=given&dir=desc")
+test("sorted keys carry the sort", () => {
   assert.equal(meetingsKey(readMeetingParams(new URLSearchParams("sort=title"))), "sort=title")
 })
 

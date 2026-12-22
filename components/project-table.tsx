@@ -4,7 +4,7 @@ import { BlocksIcon, SearchXIcon, SendIcon } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 
-import { ProjectDot } from "@/components/bits"
+import { ProgressCircle, ProjectDot } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import {
@@ -115,7 +115,7 @@ export function ProjectTable({ projects, greeting }: { projects: ProjectRow[]; g
               <TableRow className="hover:bg-transparent">
                 <SortHead column="name" label="Project" sort={sort} className="ps-5" />
                 <SortHead column="health" label="Health" sort={sort} className="w-28" />
-                <SortHead column="progress" label="Progress" sort={sort} className="w-48" />
+                <SortHead column="progress" label="Progress" sort={sort} className="w-28" />
                 <SortHead column="open" label="Open" sort={sort} className="w-20 text-right" />
                 <SortHead column="overdue" label="Overdue" sort={sort} className="w-24 text-right" />
                 <SortHead column="due" label="Next due" sort={sort} className="w-28" />
@@ -181,10 +181,10 @@ function Row({ project: p }: { project: ProjectRow }) {
       </TableCell>
       <TableCell>
         <span className="flex items-center gap-3">
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-foreground" style={{ width: `${p.progress}%` }} />
+          <ProgressCircle value={p.progress} className="size-5" />
+          <span className="tabular text-muted-foreground">
+            {p.done}/{p.done + p.open}
           </span>
-          <span className="tabular w-9 text-right text-muted-foreground">{p.progress}%</span>
         </span>
       </TableCell>
       <TableCell className="tabular text-right">{p.open}</TableCell>
@@ -203,7 +203,7 @@ function Row({ project: p }: { project: ProjectRow }) {
             }
           >
             <SendIcon className="size-4" />
-            {p.toTell > 0 && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-foreground" />}
+            {p.toTell > 0 && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
           </TooltipTrigger>
           <TooltipContent className="rounded-full px-3 py-1.5">{p.toTell ? `${p.toTell} to tell the client` : "Client updates"}</TooltipContent>
         </Tooltip>

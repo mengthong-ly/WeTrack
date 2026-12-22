@@ -35,7 +35,7 @@ export function Pick({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start">
+      <SelectContent alignItemWithTrigger={false} align="start" className="w-max max-w-80 min-w-(--anchor-width)">
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

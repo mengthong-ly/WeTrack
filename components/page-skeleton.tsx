@@ -30,9 +30,8 @@ export function PageSkeleton({ tiles = true }: { tiles?: boolean }) {
   )
 }
 
-/** A data table page (Tasks, Feedback, Meetings, Projects): the icon tile and title, the toolbar, and the framed
- *  table with a header band, rows and the pagination foot. */
-export function TableSkeleton() {
+/** The data table page's frame around `children`: the icon tile and title, the filter tabs, the header band and card. */
+function FrameSkeleton({ toolbar = true, foot = true, children }: { toolbar?: boolean; foot?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("flex flex-col gap-6", appear)} role="status" aria-label="Loading">
       <div className="flex flex-col gap-3">
@@ -42,24 +41,50 @@ export function TableSkeleton() {
         </div>
         <Skeleton className={cn("h-4 w-72 max-w-full rounded-full bg-card/70", bone)} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Skeleton className={cn("h-9 w-64 max-w-full rounded-lg bg-card/70 sm:h-8", bone)} />
-        <Skeleton className={cn("h-9 w-72 max-w-full rounded-lg bg-card/70 sm:h-8", bone)} />
-      </div>
+      {toolbar && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Skeleton className={cn("h-9 w-64 max-w-full rounded-lg bg-card/70 sm:h-8", bone)} />
+          <Skeleton className={cn("h-9 w-72 max-w-full rounded-lg bg-card/70 sm:h-8", bone)} />
+        </div>
+      )}
       <div className="flex flex-col rounded-sheet border bg-muted/60">
         <Skeleton className={cn("mx-5 my-4 h-4 w-28 rounded-full bg-card/70", bone)} />
-        <div className="flex flex-col rounded-xl border bg-card">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="flex h-12 items-center gap-4 border-b px-5 last:border-b-0">
-              <Skeleton className={cn("h-3.5 flex-1 rounded-full bg-muted", bone)} />
-              <Skeleton className={cn("h-3.5 w-24 rounded-full bg-muted max-sm:hidden", bone)} />
-              <Skeleton className={cn("h-3.5 w-20 rounded-full bg-muted", bone)} />
-            </div>
-          ))}
-        </div>
-        <Skeleton className={cn("mx-5 my-4 h-4 w-36 rounded-full bg-card/70", bone)} />
+        <div className="flex flex-col rounded-xl border bg-card">{children}</div>
+        {foot && <Skeleton className={cn("mx-5 my-4 h-4 w-36 rounded-full bg-card/70", bone)} />}
       </div>
     </div>
+  )
+}
+
+/** Highlights, Feedback (with its filter tabs) and Client updates: a few posts in the frame. */
+export function FeedSkeleton({ toolbar = false }: { toolbar?: boolean }) {
+  return (
+    <FrameSkeleton toolbar={toolbar} foot={false}>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex gap-3 border-b p-4 last:border-b-0 sm:px-5">
+          <Skeleton className={cn("size-9 rounded-full", bone)} />
+          <div className="flex flex-1 flex-col gap-2.5 pt-2">
+            <Skeleton className={cn("h-3.5 w-32 rounded-full", bone)} />
+            <Skeleton className={cn("h-3.5 w-full rounded-full", bone)} />
+          </div>
+        </div>
+      ))}
+    </FrameSkeleton>
+  )
+}
+
+/** A data table page (Tasks, Meetings, Projects): rows in the frame, with the pagination foot. */
+export function TableSkeleton() {
+  return (
+    <FrameSkeleton>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="flex h-12 items-center gap-4 border-b px-5 last:border-b-0">
+          <Skeleton className={cn("h-3.5 flex-1 rounded-full bg-muted", bone)} />
+          <Skeleton className={cn("h-3.5 w-24 rounded-full bg-muted max-sm:hidden", bone)} />
+          <Skeleton className={cn("h-3.5 w-20 rounded-full bg-muted", bone)} />
+        </div>
+      ))}
+    </FrameSkeleton>
   )
 }
 
@@ -113,6 +138,25 @@ export function DetailSkeleton() {
         <Skeleton className={cn("h-4 w-5/6 rounded-full", bone)} />
         <Skeleton className={cn("h-4 w-2/3 rounded-full", bone)} />
       </div>
+    </div>
+  )
+}
+
+/** The right panel's column, before the panel streams in. Only from `xl` and beside a page marked `data-rest-panel` (a
+ *  project's Tasks), which keeps the column open with no task: so the page has its final width from the first paint.
+ *  Same box as `DetailPanel`. It asks the whole body because streamed HTML arrives outside <main> and is moved in. */
+export function PanelSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-88 shrink-0 flex-col gap-4 rounded-xl bg-card p-3 shadow-sm xl:in-[body:has([data-rest-panel])]:flex"
+    >
+      {["h-39", "h-13"].map((height) => (
+        <div key={height} className="flex flex-col gap-2">
+          <Skeleton className={cn("mx-2 mt-1 h-4 w-12 rounded-full bg-muted", bone)} />
+          <Skeleton className={cn("rounded-row bg-muted/60", height, bone)} />
+        </div>
+      ))}
     </div>
   )
 }

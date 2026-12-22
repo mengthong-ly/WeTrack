@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   boolean,
@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core"
 
 import { member, organization, user } from "./auth-schema"
@@ -50,6 +51,22 @@ export const project = pgTable(
   (t) => [index("project_org_idx").on(t.organizationId)]
 )
 
+// Who works on a project: only they can be assigned its tasks. It isn't a permission: everyone in the workspace still
+// sees every project.
+export const projectMember = pgTable(
+  "project_member",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("project_member_user_idx").on(t.userId)]
+)
+
 // One row per version; covers both environments so release dates live in one place.
 export const release = pgTable(
   "release",
@@ -70,6 +87,22 @@ export const release = pgTable(
   (t) => [index("release_project_idx").on(t.projectId)]
 )
 
+// A project's own labels: any name, any colour (#rrggbb), to group its tasks. One name per project, whatever its case.
+export const label = pgTable(
+  "label",
+  {
+    id: id(),
+    organizationId: orgId(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("label_project_name_idx").on(t.projectId, sql`lower(${t.name})`)]
+)
+
 export const task = pgTable(
   "task",
   {
@@ -83,6 +116,8 @@ export const task = pgTable(
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
     // Sub-tasks are tasks with a parent, nested to any depth; deleting a task deletes everything under it.
     parentId: text("parent_id").references((): AnyPgColumn => task.id, { onDelete: "cascade" }),
+    // One of its project's labels, or none. Deleting the label leaves the task.
+    labelId: text("label_id").references(() => label.id, { onDelete: "set null" }),
     title: text("title").notNull(),
     description: text("description"),
     type: taskType("type").notNull().default("development"),
@@ -103,6 +138,7 @@ export const task = pgTable(
     index("task_project_idx").on(t.projectId),
     index("task_assignee_idx").on(t.assigneeId),
     index("task_parent_idx").on(t.parentId),
+    index("task_label_idx").on(t.labelId),
   ]
 )
 
@@ -372,7 +408,7 @@ export const attachment = pgTable(
   (t) => [index("attachment_org_idx").on(t.organizationId)]
 )
 
-// A post on a project's Overview feed: a note, optionally with images (attachment ids, in order).
+// A post on a project's Highlights: a note, optionally with images (attachment ids, in order).
 export const post = pgTable(
   "post",
   {
@@ -444,6 +480,18 @@ export const pushSubscription = pgTable(
 export const projectRelations = relations(project, ({ many }) => ({
   tasks: many(task),
   releases: many(release),
+  members: many(projectMember),
+  labels: many(label),
+}))
+
+export const labelRelations = relations(label, ({ one, many }) => ({
+  project: one(project, { fields: [label.projectId], references: [project.id] }),
+  tasks: many(task),
+}))
+
+export const projectMemberRelations = relations(projectMember, ({ one }) => ({
+  project: one(project, { fields: [projectMember.projectId], references: [project.id] }),
+  user: one(user, { fields: [projectMember.userId], references: [user.id] }),
 }))
 
 export const releaseRelations = relations(release, ({ one, many }) => ({
@@ -456,6 +504,7 @@ export const taskRelations = relations(task, ({ one, many }) => ({
   release: one(release, { fields: [task.releaseId], references: [release.id] }),
   assignee: one(user, { fields: [task.assigneeId], references: [user.id] }),
   assignees: many(taskAssignee),
+  label: one(label, { fields: [task.labelId], references: [label.id] }),
   parent: one(task, { fields: [task.parentId], references: [task.id], relationName: "subtasks" }),
   subtasks: many(task, { relationName: "subtasks" }),
   comments: many(comment),

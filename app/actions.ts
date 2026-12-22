@@ -18,6 +18,7 @@ import {
   comment,
   feedback,
   joinCode,
+  label,
   logEntry,
   meeting,
   member,
@@ -25,6 +26,7 @@ import {
   project,
   PROJECT_LINK_KINDS,
   projectLink,
+  projectMember,
   post,
   postComment,
   pushSubscription,
@@ -50,9 +52,11 @@ import { normalizeLink } from "@/lib/link"
 import { plainText } from "@/lib/markdown"
 import { isPushEndpoint } from "@/lib/notifications"
 import { notify } from "@/lib/notify"
-import { listSubtasks } from "@/lib/queries"
+import { assigneesAfterMove } from "@/lib/project-people"
+import { listSubtasks, projectMemberIds } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { getSession, requireMember } from "@/lib/session"
+import { parseHex } from "@/lib/task-labels"
 import { taskFields, taskPatch } from "@/lib/task-schema"
 import { toBrowserTask } from "@/lib/task-view"
 import { hashShareToken, newShareToken } from "@/lib/share"
@@ -292,6 +296,7 @@ export async function createProject(form: FormData): Promise<Result & { id?: str
     .values({ organizationId: me.orgId, ...parsed.data, description: description.data, logoId })
     .returning({ id: project.id })
   await replaceLinks(me.orgId, row.id, links.data)
+  await db.insert(projectMember).values({ projectId: row.id, userId: me.user.id })
   await audit(me, "project.create", { projectId: row.id, targetId: row.id, label: parsed.data.name })
   refresh()
   return { id: row.id }
@@ -311,6 +316,83 @@ export async function updateProject(projectId: string, patch: z.input<typeof pro
   if (Object.keys(fields).length) await db.update(project).set(fields).where(eq(project.id, projectId))
   if (links) await replaceLinks(me.orgId, projectId, links)
   await audit(me, "project.update", { projectId, targetId: projectId, label: fields.name ?? p.name, data: { changed: Object.keys(parsed.data) } })
+  refresh()
+  return {}
+}
+
+// Invite a teammate into a project, or take them out of it. Anyone in the workspace can, as with editing a project:
+// it decides who tasks can go to, not who can see them. Tasks they already have stay theirs.
+export async function setProjectMember(projectId: string, userId: string, invited: boolean): Promise<Result> {
+  const me = await requireMember()
+  const parsed = z.object({ projectId: z.string(), userId: z.string(), invited: z.boolean() }).safeParse({ projectId, userId, invited })
+  if (!parsed.success) return { error: "Pick someone on the team." }
+  const p = await ownProject(me.orgId, projectId)
+  if (!p) return { error: "Project not found." }
+  if (invited) {
+    if (!(await isMember(me.orgId, userId))) return { error: "Pick someone on the team." }
+    await db.insert(projectMember).values({ projectId, userId }).onConflictDoNothing()
+  } else {
+    await db.delete(projectMember).where(and(eq(projectMember.projectId, projectId), eq(projectMember.userId, userId)))
+  }
+  await audit(me, invited ? "project.invite" : "project.uninvite", { projectId, targetId: userId, label: p.name })
+  refresh()
+  return {}
+}
+
+// ---------- Labels ----------
+
+const labelInput = z.object({
+  name: z.string().trim().min(1, "Name the label.").max(40, "Keep the name under 40 characters."),
+  color: z.string().transform((c, ctx) => parseHex(c) ?? (ctx.addIssue({ code: "custom", message: "That isn't a hex colour. Use # and 6 characters." }), z.NEVER)),
+})
+
+async function ownLabel(orgId: string, id: string) {
+  return db.query.label.findFirst({ where: and(eq(label.id, id), eq(label.organizationId, orgId)) })
+}
+
+// The unique index on (project, lower(name)) refused the write.
+const isDuplicate = (e: unknown) => (e as { cause?: { code?: string } })?.cause?.code === "23505"
+
+export async function createLabel(projectId: string, input: z.input<typeof labelInput>): Promise<Result> {
+  const me = await requireMember()
+  const parsed = labelInput.safeParse(input)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  if (!(await ownProject(me.orgId, projectId))) return { error: "Project not found." }
+  try {
+    const [row] = await db.insert(label).values({ organizationId: me.orgId, projectId, ...parsed.data }).returning({ id: label.id })
+    await audit(me, "label.create", { projectId, targetId: row.id, label: parsed.data.name })
+  } catch (e) {
+    if (isDuplicate(e)) return { error: `This project already has a label called “${parsed.data.name}”.` }
+    throw e
+  }
+  refresh()
+  return {}
+}
+
+export async function updateLabel(id: string, input: z.input<typeof labelInput>): Promise<Result> {
+  const me = await requireMember()
+  const parsed = labelInput.safeParse(input)
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const l = await ownLabel(me.orgId, id)
+  if (!l) return { error: "Label not found." }
+  try {
+    await db.update(label).set(parsed.data).where(eq(label.id, id))
+  } catch (e) {
+    if (isDuplicate(e)) return { error: `This project already has a label called “${parsed.data.name}”.` }
+    throw e
+  }
+  await audit(me, "label.update", { projectId: l.projectId, targetId: id, label: parsed.data.name })
+  refresh()
+  return {}
+}
+
+// Its tasks stay, without a label.
+export async function deleteLabel(id: string): Promise<Result> {
+  const me = await requireMember()
+  const l = await ownLabel(me.orgId, id)
+  if (!l) return { error: "Label not found." }
+  await db.delete(label).where(eq(label.id, id))
+  await audit(me, "label.delete", { projectId: l.projectId, targetId: id, label: l.name })
   refresh()
   return {}
 }
@@ -390,12 +472,26 @@ export async function markTasksSeen(taskIds: string[]): Promise<void> {
 }
 
 // Who a task goes to, from whichever of `assigneeIds` / `assigneeId` was sent (undefined: leave as is). The first is the
-// lead and also lands in task.assigneeId.
-async function resolveAssignees(orgId: string, d: { assigneeId?: string | null; assigneeIds?: string[] }): Promise<{ ids?: string[]; error?: string }> {
+// lead and also lands in task.assigneeId. Everyone new to the task must be in its project; `already` are the people on
+// it now, who may stay after leaving the project.
+async function resolveAssignees(
+  orgId: string,
+  projectId: string,
+  d: { assigneeId?: string | null; assigneeIds?: string[] },
+  already: string[] = []
+): Promise<{ ids?: string[]; error?: string }> {
   const ids = d.assigneeIds ? [...new Set(d.assigneeIds)] : d.assigneeId === undefined ? undefined : d.assigneeId ? [d.assigneeId] : []
-  if (ids?.length) {
-    const found = await db.$count(member, and(eq(member.organizationId, orgId), inArray(member.userId, ids)))
-    if (found !== ids.length) return { error: "Assignee isn't in this workspace." }
+  const added = ids?.filter((id) => !already.includes(id)) ?? []
+  if (added.length) {
+    const people = await db
+      .select({ id: member.userId, name: user.name })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(and(eq(member.organizationId, orgId), inArray(member.userId, added)))
+    if (people.length !== added.length) return { error: "Assignee isn't in this workspace." }
+    const invited = await projectMemberIds(projectId)
+    const outside = people.find((p) => !invited.includes(p.id))
+    if (outside) return { error: `${outside.name} isn't in this project. Invite them from its Tasks page first.` }
   }
   return { ids }
 }
@@ -420,7 +516,8 @@ export async function createTask(
     data.projectId = parent.projectId
   }
   if (!(await ownProject(me.orgId, data.projectId))) return { error: "Project not found." }
-  const who = await resolveAssignees(me.orgId, data)
+  if (data.labelId && (await ownLabel(me.orgId, data.labelId))?.projectId !== data.projectId) return { error: "That label isn't in this project." }
+  const who = await resolveAssignees(me.orgId, data.projectId, data)
   if (who.error) return { error: who.error }
   const { assigneeIds: _ignored, ...fields } = data
   const assignees = who.ids ?? []
@@ -454,10 +551,17 @@ export async function updateTask(taskId: string, patch: z.input<typeof taskPatch
   const before = await ownTask(me.orgId, taskId)
   if (!before) return { error: "Task not found." }
   if (data.projectId && !(await ownProject(me.orgId, data.projectId))) return { error: "Project not found." }
-  const who = await resolveAssignees(me.orgId, data)
+  const assignedBefore = (await db.select({ id: taskAssignee.userId }).from(taskAssignee).where(eq(taskAssignee.taskId, taskId)))
+    .map((r) => r.id)
+    .sort((a, b) => Number(b === before.assigneeId) - Number(a === before.assigneeId)) // the lead first
+  const moving = !!data.projectId && data.projectId !== before.projectId
+  if (data.labelId && (await ownLabel(me.orgId, data.labelId))?.projectId !== (data.projectId ?? before.projectId)) return { error: "That label isn't in this project." }
+  // Labels belong to a project, so a task that moves leaves its label behind.
+  if (moving) data.labelId ??= null
+  const who = await resolveAssignees(me.orgId, data.projectId ?? before.projectId, data, moving ? [] : assignedBefore)
   if (who.error) return { error: who.error }
+  if (moving && !who.ids) who.ids = assigneesAfterMove(assignedBefore, await projectMemberIds(data.projectId!))
   const { assigneeIds: _ignored, ...fields } = data
-  const assignedBefore = (await db.select({ id: taskAssignee.userId }).from(taskAssignee).where(eq(taskAssignee.taskId, taskId))).map((r) => r.id)
 
   const completedAt =
     data.status === undefined || data.status === before.status

@@ -240,7 +240,7 @@ export function ProjectScene({
               </div>
               <p className="tabular mt-1 text-xs text-muted-foreground">{selected.meta}</p>
               {linked && selected.href && (
-                <Link href={selected.href} className="mt-3 inline-flex h-8 items-center rounded-full bg-foreground px-3.5 text-xs text-background transition-[scale] active:scale-95">
+                <Link href={selected.href} className="mt-3 inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-xs text-primary-foreground transition-[scale] active:scale-95">
                   Open
                 </Link>
               )}
@@ -258,7 +258,7 @@ export function ProjectScene({
                   <span ref={stepRef}>Not started</span>
                 </p>
                 <span className="mt-3 block h-0.5 overflow-hidden rounded-full bg-foreground/10">
-                  <span ref={barRef} className="block h-full origin-left scale-x-0 rounded-full bg-foreground" />
+                  <span ref={barRef} className="block h-full origin-left scale-x-0 rounded-full bg-primary" />
                 </span>
               </div>
             )

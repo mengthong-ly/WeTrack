@@ -19,6 +19,7 @@ import { MessageSquareMoreIcon } from "@/components/animate-ui/icons/message-squ
 import { PlusIcon } from "@/components/animate-ui/icons/plus"
 import { SearchIcon } from "@/components/animate-ui/icons/search"
 import { SendIcon } from "@/components/animate-ui/icons/send"
+import { SparklesIcon } from "@/components/animate-ui/icons/sparkles"
 import { UsersIcon } from "@/components/animate-ui/icons/users"
 import { ProjectDot } from "@/components/bits"
 import { NEW_TASK_EVENT, SEARCH_EVENT, type NewTaskPreset } from "@/components/command-menu"
@@ -45,7 +46,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { CREATE_PROJECT_HREF, feedbackHref, newTaskHref, projectHref, projectIdFromPath, tasksHref, updatesHref } from "@/lib/routes"
+import { CREATE_PROJECT_HREF, feedbackHref, highlightsHref, newTaskHref, projectHref, projectIdFromPath, tasksHref, updatesHref } from "@/lib/routes"
 import { cn, isTyping } from "@/lib/utils"
 
 // Each animate-ui icon types its own animations; here they only take a className and play from AnimateIcon.
@@ -81,8 +82,8 @@ const ORG_NAV = ORG_GROUPS.flatMap((g) => g.items)
 
 // Task management mode: the project's own sections.
 const projectNav = (id: string): NavItem[] => [
-  { href: projectHref(id), label: "Overview", icon: LayoutDashboardIcon, exact: true },
   { href: tasksHref(id), label: "Tasks", icon: ClipboardListIcon },
+  { href: highlightsHref(id), label: "Highlights", icon: SparklesIcon },
   { href: feedbackHref(id), label: "Feedback", icon: MessageSquareMoreIcon },
   { href: updatesHref(id), label: "Client updates", icon: SendIcon },
 ]
@@ -149,7 +150,7 @@ export function OrgSidebar({ orgName, account }: { orgName?: React.ReactNode; ac
 }
 
 // Task management mode's sidebar: back to all projects, the project, the dark New task button, its sections.
-export function ProjectSidebar({ head, account }: { head: React.ReactNode; account?: React.ReactNode }) {
+export function ProjectSidebar({ head, labels, account }: { head: React.ReactNode; labels: React.ReactNode; account?: React.ReactNode }) {
   return (
     <Sidebar variant="inset" collapsible="icon" data-app-sidebar data-mode="tasks">
       <ModeSwitch>
@@ -172,6 +173,7 @@ export function ProjectSidebar({ head, account }: { head: React.ReactNode; accou
           <Suspense fallback={<NavSkeleton label="Project" rows={4} />}>
             <ProjectNav />
           </Suspense>
+          <Suspense fallback={<NavSkeleton label="Labels" rows={2} />}>{labels}</Suspense>
         </SidebarContent>
         <SidebarFooter>{account}</SidebarFooter>
       </ModeSwitch>
@@ -341,7 +343,7 @@ export function ProjectSwitcher({ team, current, projects }: { team: string; cur
   const pathname = usePathname()
   const here = projects.find((p) => p.id === current)
   const section = here ? (pathname?.split("/")[3] ?? "") : ""
-  const into = (id: string) => `${projectHref(id)}${["tasks", "feedback", "updates"].includes(section) ? `/${section}` : ""}`
+  const into = { highlights: highlightsHref, feedback: feedbackHref, updates: updatesHref }[section] ?? projectHref
   return (
     <Menu>
       <MenuTrigger render={<Button variant="outline" className="min-w-0 max-w-full" />}>
@@ -426,7 +428,9 @@ export function NewTaskHost() {
   useEffect(() => {
     const open = (preset?: NewTaskPreset) => {
       const projectId = preset?.projectId ?? here ?? undefined
-      if (pathname !== "/workspace") return openDraft({ ...preset, projectId })
+      // Adding while the list shows one label: the new task gets it, so it lands in the list you're looking at.
+      const labelId = (projectId === here && new URLSearchParams(window.location.search).get("label")) || undefined
+      if (pathname !== "/workspace") return openDraft({ labelId, ...preset, projectId })
       if (projectId) return router.push(newTaskHref(projectId, preset))
       toast("Pick a project first", { description: "Tasks live inside a project." })
       router.push("/projects")

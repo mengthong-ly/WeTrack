@@ -97,7 +97,7 @@ Both run the same operations. Tool inputs use the same JSON keys as the REST bod
 
 REST calls need the header `Authorization: Bearer <key>`. Errors are `{ "error": "..." }` with status 400 (bad input), 401 (bad, expired or revoked key) or 404 (not in your workspace). Over MCP the same app errors come back as error results with that JSON; inputs that fail schema validation return the MCP SDK's own "Input validation error" message.
 
-To assign people, use user ids. The report's `people` list has every member's `id` and `name`, including people with no tasks.
+To assign people, use user ids. The report's `people` list has every member's `id` and `name`, including people with no tasks. Only people invited into the task's project can be assigned; anyone else is refused by name. Invite them from the project's Tasks page.
 
 ### Using it without Claude Code
 

@@ -39,6 +39,7 @@ export function toBrowserTask(t: PagedTaskRow, today: string): BrowserTask {
     ...toCard({ ...t, preview: t.body }, today),
     body: t.body,
     assigneeId: t.assigneeId,
+    label: t.label,
     completedAt: t.completedAt?.getTime() ?? null,
   }
 }

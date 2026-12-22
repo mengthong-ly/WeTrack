@@ -33,7 +33,19 @@ import { useContext, useEffect, useRef, useState } from "react"
 
 import { EditorTuning } from "@/components/editor-tools"
 import { shrink } from "@/lib/image"
+import { isUpload } from "@/lib/markdown"
 import { cn } from "@/lib/utils"
+
+// An image from another site shows as a link to it. The node keeps its address, so saving the text doesn't change it.
+const SafeImage = Image.extend({
+  renderHTML({ HTMLAttributes }) {
+    const src = String(HTMLAttributes.src ?? "")
+    if (isUpload(src)) return ["img", HTMLAttributes]
+    const label = HTMLAttributes.alt || src
+    if (!/^https?:\/\//i.test(src)) return ["span", {}, label]
+    return ["a", { href: src, target: "_blank", rel: "noopener noreferrer nofollow", class: "wrap-anywhere" }, label]
+  },
+})
 
 // Tiptap editor that reads and writes Markdown, so plain-text descriptions stay valid and card previews stay readable.
 // No toolbar: "/" (or the "+" on an empty line) opens the block menu, selecting text shows a small format bar,
@@ -106,10 +118,12 @@ export function RichText({
         heading: { levels: [1, 2, 3] },
         underline: false, // not Markdown
         link: { openOnClick: !editable, autolink: true, defaultProtocol: "https" },
+        // The empty line after a closing list or image is for typing on; saved text would grow by it a beat after loading.
+        ...(!editable && { trailingNode: false as const }),
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Image,
+      SafeImage,
       Markdown,
       Placeholder.configure({
         showOnlyCurrent: true,
@@ -319,7 +333,7 @@ const SlashCommand = Extension.create<{ suggestion: Omit<Parameters<typeof Sugge
 })
 
 const iconButton =
-  "grid size-8 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 aria-pressed:bg-foreground aria-pressed:text-background"
+  "grid size-8 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
 
 type Mark = { icon: LucideIcon; label: string; active: string; run: (e: Editor) => void }
 const marks: Mark[] = [

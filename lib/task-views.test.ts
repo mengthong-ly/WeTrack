@@ -5,7 +5,7 @@ import { groupByDate, paramsKey, readParams } from "./task-views.ts"
 
 const read = (q: string) => readParams(new URLSearchParams(q), "me")
 
-const base = { view: "table", status: "all", person: null, projectId: null, q: "", page: 1, sort: null, dir: "asc" }
+const base = { view: "table", status: "all", person: null, label: null, projectId: null, q: "", page: 1, sort: null, dir: "asc" }
 
 test("view and status params, including old links", () => {
   assert.deepEqual(read(""), base)
@@ -37,6 +37,11 @@ test("paramsKey: one string per page, defaults left out, same for old and new li
   assert.equal(paramsKey(read("project=p1&q=x&page=2")), "project=p1&q=x&page=2")
   assert.equal(paramsKey(read("sort=title&dir=asc")), "sort=title")
   assert.equal(paramsKey(read("sort=title&dir=desc&page=2")), "sort=title&dir=desc&page=2")
+})
+
+test("a label filter is part of the page's key", () => {
+  assert.equal(read("label=l1").label, "l1")
+  assert.equal(paramsKey(read("label=l1&page=2")), "label=l1&page=2")
 })
 
 test("groupByDate: overdue, each day soonest first, no deadline, done earlier", () => {

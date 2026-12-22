@@ -4,7 +4,7 @@ import { ClipboardListIcon, FlagIcon, LayoutGridIcon, ListIcon, PlusIcon, Search
 import { motion } from "motion/react"
 import { useSearchParams } from "next/navigation"
 
-import { UserAvatar } from "@/components/bits"
+import { LabelTag, UserAvatar } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { NEW_TASK_EVENT } from "@/components/command-menu"
 import {
@@ -16,8 +16,9 @@ import {
   setSearchParams,
   useClampPage,
 } from "@/components/data-table"
-import { openTask, useWide } from "@/components/detail-panel"
+import { openTask, useRoomy, useWide } from "@/components/detail-panel"
 import { spring } from "@/components/motion-bits"
+import { ProjectPeople } from "@/components/project-people"
 import { TaskList } from "@/components/task-card"
 import { type GridTask, TaskGrid } from "@/components/task-grid"
 import { TaskPriorityTable } from "@/components/task-priority-table"
@@ -25,12 +26,15 @@ import { TaskTable } from "@/components/task-table"
 import { TaskViewMenu } from "@/components/task-view-menu"
 import type { MemberLite } from "@/lib/options"
 import { taskIdFromHref } from "@/lib/panel"
+import { assignable } from "@/lib/project-people"
+import type { LabelLite } from "@/lib/task-labels"
 import { groupByDate, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
 import { type ListPage, useServerList } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
 
 export type BrowserTask = GridTask & {
   assigneeId: string | null
+  label: LabelLite | null
   completedAt: number | null
 }
 
@@ -43,6 +47,7 @@ const VIEWS: { value: TaskView; label: string; icon: typeof Table2Icon }[] = [
   { value: "priority", label: "Priority", icon: FlagIcon },
 ]
 const EVERYONE = "everyone"
+const ANY_LABEL = "any"
 const FRAME = "tasks-table"
 
 // One project's tasks as a data table, or the same page as cards, grouped by date or grouped by priority. Filters live in the URL and change through the
@@ -51,22 +56,28 @@ export function TaskBrowser({
   initial,
   projectId,
   members,
+  inProject,
+  labels,
   meId,
   today,
 }: {
   initial: ListPage<BrowserTask> // the page the server rendered for the URL
   projectId: string
+  /** The whole team, for names; `inProject` are the ones invited here. */
   members: MemberLite[]
+  inProject: string[]
+  labels: LabelLite[]
   meId: string
   today: string
 }) {
   const search = useSearchParams()
   const taskId = search.get("task")
   const wide = useWide()
-  // Beside the open panel the table has room for fewer columns.
-  const compact = wide && !!(taskId || search.get("new"))
+  const roomy = useRoomy()
+  // Beside the right panel (always there from xl) the table keeps the columns that fit.
+  const compact = roomy || (wide && !!(taskId || search.get("new")))
   const params = { ...readParams(search, meId), projectId }
-  const { view, status, person, page } = params
+  const { view, status, person, label, page } = params
   const { rows, total, pending } = useServerList(initial, paramsKey(params), "/api/tasks")
   useClampPage(page, total, rows.length, pending)
 
@@ -76,7 +87,7 @@ export function TaskBrowser({
     window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname)
     setSearchParams(updates, opts)
   }
-  const filtering = !!(params.q || person || status !== "all")
+  const filtering = !!(params.q || person || label || status !== "all")
   const addTask = (
     <Button onClick={() => window.dispatchEvent(new Event(NEW_TASK_EVENT))}>
       <PlusIcon />
@@ -89,7 +100,7 @@ export function TaskBrowser({
       title="No tasks match"
       description="Nothing here fits this search and these filters."
       action={
-        <Button variant="outline" onClick={() => set({ q: null, person: null, status: null })}>
+        <Button variant="outline" onClick={() => set({ q: null, person: null, label: null, status: null })}>
           Clear filters
         </Button>
       }
@@ -117,7 +128,7 @@ export function TaskBrowser({
           <>
             <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
             <TaskViewMenu
-              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name)].filter(Boolean).join(", ")}
+              summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name), label && (labels.find((l) => l.id === label)?.name ?? "Deleted label")].filter(Boolean).join(", ")}
               choices={[
                 {
                   label: "View",
@@ -137,14 +148,25 @@ export function TaskBrowser({
                   onChange: (v) => set({ person: v === EVERYONE ? null : v }),
                   options: [
                     { value: EVERYONE, label: "Everyone" },
-                    ...[...members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((m) => ({
+                    ...assignable(members, inProject, person ? [person] : []).sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((m) => ({
                       value: m.id,
                       label: <><UserAvatar user={m} className="size-5 ring-0" />{m.id === meId ? "Me" : m.name}</>,
                     })),
                   ],
                 },
+                ...(labels.length
+                  ? [
+                      {
+                        label: "Label",
+                        value: label ?? ANY_LABEL,
+                        onChange: (v: string) => set({ label: v === ANY_LABEL ? null : v }),
+                        options: [{ value: ANY_LABEL, label: "Any label" }, ...labels.map((l) => ({ value: l.id, label: <LabelTag label={l} /> }))],
+                      },
+                    ]
+                  : []),
               ]}
             />
+            <ProjectPeople projectId={projectId} team={members} inProject={inProject} />
             {addTask}
           </>
         }
@@ -165,18 +187,18 @@ export function TaskBrowser({
       >
       {view === "table" || rows.length === 0 ? (
         <DataFrame id={FRAME} title={FRAME_TITLE[status]} total={total} pending={pending} footer={total > 0 && pagination}>
-          {rows.length ? <TaskTable tasks={rows} members={members} sort={params} selectedId={taskId} compact={compact} /> : empty}
+          {rows.length ? <TaskTable tasks={rows} members={members} inProject={inProject} sort={params} selectedId={taskId} compact={compact} /> : empty}
         </DataFrame>
       ) : (
         // The other views show the same page of rows their own way, with the same pagination under them.
         <div id={FRAME} aria-busy={pending} className="flex scroll-mt-20 flex-col gap-4">
           <div className={cn("transition-opacity duration-200", pending && "opacity-60")}>
             {view === "cards" ? (
-              <TaskGrid tasks={rows} empty={null} />
+              <TaskGrid tasks={rows} empty={null} selectedId={taskId} />
             ) : view === "priority" ? (
-              <TaskPriorityTable tasks={rows} />
+              <TaskPriorityTable tasks={rows} selectedId={taskId} />
             ) : (
-              <DateGroups tasks={rows} done={status === "done"} today={today} />
+              <DateGroups tasks={rows} done={status === "done"} today={today} selectedId={taskId} />
             )}
           </div>
           <div className="px-1">{pagination}</div>
@@ -188,7 +210,7 @@ export function TaskBrowser({
 }
 
 // The Date view: the page's tasks under Overdue, each deadline day, No deadline and Completed earlier.
-function DateGroups({ tasks, done, today }: { tasks: BrowserTask[]; done: boolean; today: string }) {
+function DateGroups({ tasks, done, today, selectedId }: { tasks: BrowserTask[]; done: boolean; today: string; selectedId: string | null }) {
   const groups = done ? [{ key: "done", title: "Completed", tasks }] : groupByDate(tasks, today)
   // No `layout` on the sheet: a size animation scales the card, and when a tab switch interrupts it the sections'
   // counter-scale falls out of step and stretches everything inside.
@@ -200,7 +222,7 @@ function DateGroups({ tasks, done, today }: { tasks: BrowserTask[]; done: boolea
             {g.title}
             <span className="tabular text-sm text-muted-foreground">{g.tasks.length}</span>
           </h2>
-          <TaskList tasks={g.tasks} />
+          <TaskList tasks={g.tasks} selectedId={selectedId} />
         </motion.section>
       ))}
     </div>

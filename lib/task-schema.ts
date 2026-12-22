@@ -27,6 +27,7 @@ export const taskFields = z.object({
   progress: z.number().int().min(0).max(100),
   startDate: isoDate,
   deadline: isoDate,
+  labelId: z.string().nullish().describe("A label of the task's own project, by id; null for none. Leave it out unless you were given one."),
   /** A sub-task: it goes in its parent's project. */
   parentId: z.string().nullish(),
 })

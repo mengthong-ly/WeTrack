@@ -8,6 +8,7 @@ import { AvatarStack, ProjectDot, StatusText } from "@/components/bits"
 import { spring } from "@/components/motion-bits"
 import type { TaskCardData } from "@/components/task-card"
 import { formatDate, HEALTH } from "@/lib/labels"
+import { isUpload } from "@/lib/markdown"
 import { taskHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
@@ -15,20 +16,20 @@ export type GridTask = TaskCardData & { body: string | null }
 
 // The default Tasks view, like a shelf of documents: each task is a page-shaped card with its title, a
 // small rendered preview of its description, and its facts along the foot. The whole card opens the task.
-export function TaskGrid({ tasks, empty }: { tasks: GridTask[]; empty: React.ReactNode }) {
+export function TaskGrid({ tasks, empty, selectedId }: { tasks: GridTask[]; empty: React.ReactNode; selectedId?: string | null }) {
   if (tasks.length === 0) return <p className="rounded-card bg-muted/60 px-5 py-6 text-sm text-muted-foreground">{empty}</p>
   return (
     <motion.ul layout className="relative grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]">
       <AnimatePresence mode="popLayout" initial={false}>
         {tasks.map((t, i) => (
-          <DocCard key={t.id} task={t} index={i} />
+          <DocCard key={t.id} task={t} index={i} selected={t.id === selectedId} />
         ))}
       </AnimatePresence>
     </motion.ul>
   )
 }
 
-function DocCard({ task, index }: { task: GridTask; index: number }) {
+function DocCard({ task, index, selected }: { task: GridTask; index: number; selected: boolean }) {
   const done = task.status === "completed"
   const late = !done && (task.health === "overdue" || task.health === "due_soon")
   return (
@@ -41,7 +42,11 @@ function DocCard({ task, index }: { task: GridTask; index: number }) {
     >
       <Link
         href={taskHref(task.projectId, task.id)}
-        className="group flex h-80 flex-col rounded-tile bg-card p-5 shadow-sm ring-1 ring-foreground/5 outline-none transition-[box-shadow,scale] hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-99"
+        aria-current={selected || undefined}
+        className={cn(
+          "group flex h-80 flex-col rounded-tile bg-card p-5 shadow-sm ring-1 ring-foreground/5 outline-none transition-[box-shadow,scale] hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-99",
+          selected && "task-selected ring-primary"
+        )}
       >
         <h3 className={cn("line-clamp-2 text-lg leading-snug", done && "text-muted-foreground line-through decoration-foreground/30")}>
           {task.title}
@@ -92,9 +97,10 @@ function MiniDoc({ markdown }: { markdown: string }) {
       {lines.map(({ raw, code }, i) => {
         const line = raw.trim()
         if (code) return <code key={i} className="truncate rounded-md bg-muted px-1.5 font-mono text-[10px]">{raw}</code>
-        const image = line.match(/^!\[[^\]]*\]\(([^)\s]+)/)
+        const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)/)
+        if (image && !isUpload(image[2])) return <p key={i} className="truncate underline decoration-foreground/30">{image[1] || image[2]}</p>
         // eslint-disable-next-line @next/next/no-img-element -- a tiny preview of an attachment, not page content
-        if (image) return <img key={i} src={image[1]} alt="" loading="lazy" className="max-h-24 w-full rounded-row bg-muted object-cover object-top" />
+        if (image) return <img key={i} src={image[2]} alt="" loading="lazy" className="max-h-24 w-full rounded-row bg-muted object-cover object-top" />
         const heading = line.match(/^(#{1,3})\s+(.*)/)
         if (heading)
           return (
@@ -106,7 +112,7 @@ function MiniDoc({ markdown }: { markdown: string }) {
         if (check)
           return (
             <p key={i} className="flex items-start gap-1.5">
-              <span className={cn("mt-[0.3em] size-2.5 shrink-0 rounded-full border border-foreground/30", check[1] !== " " && "border-foreground bg-foreground")} />
+              <span className={cn("mt-[0.3em] size-2.5 shrink-0 rounded-full border border-foreground/30", check[1] !== " " && "border-primary bg-primary")} />
               <span className={cn(check[1] !== " " && "line-through decoration-foreground/30")}>{inline(check[2])}</span>
             </p>
           )

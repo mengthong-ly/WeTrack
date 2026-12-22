@@ -1,17 +1,18 @@
 import type { TaskPriority, TaskStatus } from "@/lib/db/enums"
 import type { Health, ProjectHealth, ReleaseStage } from "@/lib/schedule"
 
+// In progress and Review share the primary blue; the StatusIcon's shape (half, three quarters) tells them apart.
 export const STATUS: Record<TaskStatus, { label: string; className: string }> = {
   not_started: { label: "Not started", className: "text-muted-foreground" },
-  in_progress: { label: "In progress", className: "text-orange-600 dark:text-orange-400" },
-  review: { label: "Review / Test", className: "text-violet-600 dark:text-violet-400" },
+  in_progress: { label: "In progress", className: "text-primary-600 dark:text-primary-400" },
+  review: { label: "Review / Test", className: "text-primary-600 dark:text-primary-400" },
   blocked: { label: "Blocked", className: "text-red-600 dark:text-red-400" },
   completed: { label: "Completed", className: "text-emerald-600 dark:text-emerald-400" },
 }
 
 export const PRIORITY: Record<TaskPriority, { label: string; className: string }> = {
   urgent: { label: "Urgent", className: "text-red-600 dark:text-red-400" },
-  normal: { label: "Normal", className: "text-blue-600 dark:text-blue-400" },
+  normal: { label: "Normal", className: "text-primary-600 dark:text-primary-400" },
   no_rush: { label: "No rush", className: "text-muted-foreground" },
 }
 

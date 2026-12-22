@@ -12,7 +12,7 @@ import { and, eq, inArray } from "drizzle-orm"
 
 import { AGENT_KEY_DAYS, hashAgentKey, newAgentKey } from "../lib/agent-key"
 import { db } from "../lib/db"
-import { activity, agentKey, comment, logEntry, member, organization, project, task, taskAssignee, user } from "../lib/db/schema"
+import { activity, agentKey, comment, logEntry, member, organization, project, projectMember, task, taskAssignee, user } from "../lib/db/schema"
 import type { TaskStatus } from "../lib/db/enums"
 
 if (!/smoke/.test(new URL(process.env.DATABASE_URL!).pathname)) throw new Error("DATABASE_URL must point at a *smoke* database.")
@@ -121,7 +121,10 @@ async function seed() {
         completedAt: status === "completed" ? now : null,
       })
       .returning()
-    if (who) await db.insert(taskAssignee).values({ taskId: t.id, userId: who })
+    if (who) {
+      await db.insert(taskAssignee).values({ taskId: t.id, userId: who })
+      await db.insert(projectMember).values({ projectId, userId: who }).onConflictDoNothing()
+    }
     return t
   }
   const tasks = {

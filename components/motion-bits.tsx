@@ -3,8 +3,6 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react"
 import { useEffect } from "react"
 
-import { cn } from "@/lib/utils"
-
 export const spring = { type: "spring", stiffness: 380, damping: 32 } as const
 
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
@@ -16,25 +14,6 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
     return () => controls.stop()
   }, [mv, value, reduce])
   return <motion.span className="tabular">{text}</motion.span>
-}
-
-export function ProgressBar({ value, className }: { value: number; className?: string }) {
-  return (
-    <div
-      className={cn("h-1.5 overflow-hidden rounded-full bg-foreground/10", className)}
-      role="progressbar"
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={100}
-    >
-      <motion.div
-        className="h-full rounded-full bg-foreground"
-        initial={{ width: 0 }}
-        animate={{ width: `${value}%` }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-      />
-    </div>
-  )
 }
 
 // Fade-and-rise for page sections, staggered by index.
