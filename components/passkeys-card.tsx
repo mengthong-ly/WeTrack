@@ -43,7 +43,7 @@ export async function addPasskey() {
 }
 
 // Your passkeys (Team page, every member): add one, or remove one you no longer trust. Removing also signs you
-// out on every other device (removePasskey), so a lost phone loses its session as well as its passkey.
+// out on every other device and stops their push (removePasskey), so a lost phone loses its session too.
 export function PasskeysCard({ passkeys }: { passkeys: PasskeyRow[] }) {
   const router = useRouter()
   const reduce = useReducedMotion()
@@ -62,7 +62,13 @@ export function PasskeysCard({ passkeys }: { passkeys: PasskeyRow[] }) {
   const remove = () =>
     startRemove(async () => {
       if (!target) return
-      const res = await removePasskey(target.id)
+      // This browser keeps its push notifications; every other device's subscription goes with its session.
+      const endpoint = await navigator.serviceWorker
+        ?.getRegistration()
+        .then((reg) => reg?.pushManager.getSubscription())
+        .then((sub) => sub?.endpoint)
+        .catch(() => undefined)
+      const res = await removePasskey(target.id, endpoint)
       setConfirming(false)
       if (res.error) toast.error(res.error)
       else toast.success("Passkey removed")
@@ -128,7 +134,8 @@ export function PasskeysCard({ passkeys }: { passkeys: PasskeyRow[] }) {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-lg font-normal">Remove {target?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              It stops signing you in, and you&apos;re signed out on every other device. This one stays signed in.
+              It stops signing you in, and you&apos;re signed out on every other device. This one stays signed in. If a
+              device was lost, check your API keys below too.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="rounded-b-tile">
