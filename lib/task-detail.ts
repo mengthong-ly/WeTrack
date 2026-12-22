@@ -4,6 +4,7 @@ import type { NewTaskPreset } from "@/components/command-menu"
 import type { TaskDetailData } from "@/components/task-detail"
 import { TASK_PRIORITIES, TASK_STATUSES } from "@/lib/db/enums"
 import type { MemberLite, ProjectLite } from "@/lib/options"
+import { blankTask } from "@/lib/panel"
 import { getProject, getTask, listMembers, listProjects, meetingItems, taskComments, taskMeetings, taskTree } from "@/lib/queries"
 import { daysLeft, health, releaseStage, todayISO } from "@/lib/schedule"
 import type { requireMember } from "@/lib/session"
@@ -86,30 +87,7 @@ export async function loadNewTask(me: Me, projectId: string, searchParams: PageP
     priority: has(TASK_PRIORITIES, one("priority")) as NewTaskPreset["priority"],
     status: has(TASK_STATUSES, one("status")) as NewTaskPreset["status"],
   }
-  // A blank task for TaskDetail's draft mode, so New task is the task page before it exists.
-  const task: TaskDetailData = {
-    id: "",
-    title: "",
-    description: null,
-    status: preset.status ?? "not_started",
-    priority: preset.priority ?? "normal",
-    type: "development",
-    progress: 0,
-    startDate: null,
-    deadline: null,
-    projectId: project.id,
-    assigneeId: preset.assigneeId ?? me.user.id,
-    assigneeIds: [preset.assigneeId ?? me.user.id],
-    health: "no_deadline",
-    daysLeft: null,
-    createdAt: new Date().toISOString(),
-    release: null,
-    ancestors: [],
-    family: [],
-    subtasks: [],
-    comments: [],
-    commentTotal: 0,
-  }
+  const task = blankTask(preset, me.user.id)
   // A new preset is a new form, so the fields reset to it.
   return { key: JSON.stringify(preset), task, projects: projectLite, members: memberLite, meetings: [], draft: { meId: me.user.id } }
 }
