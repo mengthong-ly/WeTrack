@@ -5,6 +5,7 @@ import {
   bannerState,
   CALENDAR_SCOPE,
   canJoin,
+  googleEmail,
   googleError,
   joinUrl,
   meetingSlot,
@@ -126,4 +127,12 @@ test("slack meeting card", () => {
   // Past six names the list ends with "+N more".
   const many = slackMeetingCard({ ...m(), description: "" }, "Dara", TZ, ["a", "b", "c", "d", "e", "f", "g", "h"])
   assert.equal((many.blocks[1] as { fields: { text: string }[] }).fields[2].text, "*Attendees*\na, b, c, d, e, f +2 more")
+})
+
+test("googleEmail reads the email from a stored Google id token, or null", () => {
+  // header.payload.signature; the payload is {"sub":"1","email":"dana@example.com"} in base64url.
+  assert.equal(googleEmail("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJkYW5hQGV4YW1wbGUuY29tIn0.sig"), "dana@example.com")
+  assert.equal(googleEmail("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.sig"), null) // no email claim
+  assert.equal(googleEmail("not-a-jwt"), null)
+  assert.equal(googleEmail(null), null)
 })

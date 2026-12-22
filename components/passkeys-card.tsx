@@ -24,6 +24,14 @@ import { PASSKEY_CANCELLED, authClient } from "@/lib/auth-client"
 
 export type PasskeyRow = { id: string; name: string; added: string; synced: boolean }
 
+// This browser's push subscription, so removing a way in keeps this device's notifications (lockOthersOut).
+export const thisPushEndpoint = () =>
+  navigator.serviceWorker
+    ?.getRegistration()
+    .then((reg) => reg?.pushManager.getSubscription())
+    .then((sub) => sub?.endpoint)
+    .catch(() => undefined)
+
 // Face ID, Touch ID or a security key for this account; next time "Sign in with a passkey" skips the email code.
 // Cancelling the browser's prompt says nothing. True when one was added. Also the user menu's "Add a passkey".
 export async function addPasskey() {
@@ -62,13 +70,7 @@ export function PasskeysCard({ passkeys }: { passkeys: PasskeyRow[] }) {
   const remove = () =>
     startRemove(async () => {
       if (!target) return
-      // This browser keeps its push notifications; every other device's subscription goes with its session.
-      const endpoint = await navigator.serviceWorker
-        ?.getRegistration()
-        .then((reg) => reg?.pushManager.getSubscription())
-        .then((sub) => sub?.endpoint)
-        .catch(() => undefined)
-      const res = await removePasskey(target.id, endpoint)
+      const res = await removePasskey(target.id, await thisPushEndpoint())
       setConfirming(false)
       if (res.error) toast.error(res.error)
       else toast.success("Passkey removed")
@@ -135,7 +137,7 @@ export function PasskeysCard({ passkeys }: { passkeys: PasskeyRow[] }) {
             <AlertDialogTitle className="text-lg font-normal">Remove {target?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               It stops signing you in, and you&apos;re signed out on every other device. This one stays signed in. If a
-              device was lost, check your API keys below too.
+              device was lost, also check the Google accounts and API keys below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="rounded-b-tile">

@@ -8,6 +8,7 @@ import { CLIENT_KINDS, groupUpdates } from "@/lib/client-update"
 import { db } from "@/lib/db"
 import { TASK_STATUSES, type TaskStatus } from "@/lib/db/enums"
 import {
+  account,
   activity,
   agentKey,
   passkey,
@@ -864,4 +865,13 @@ export function listPasskeys(userId: string) {
     .from(passkey)
     .where(eq(passkey.userId, userId))
     .orderBy(desc(passkey.createdAt))
+}
+
+// Google accounts linked to this user: each one signs in as them (Team page, Google accounts).
+export function listGoogleAccounts(userId: string) {
+  return db
+    .select({ id: account.id, idToken: account.idToken, scope: account.scope, createdAt: account.createdAt })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, "google")))
+    .orderBy(desc(account.createdAt))
 }

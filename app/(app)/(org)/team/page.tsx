@@ -4,6 +4,7 @@ import { Suspense } from "react"
 
 import { AgentKeysCard } from "@/components/agent-keys-card"
 import { JoinCodeCard } from "@/components/join-code-card"
+import { GoogleAccountsCard } from "@/components/google-accounts-card"
 import { PasskeysCard } from "@/components/passkeys-card"
 import { Reveal } from "@/components/motion-bits"
 import { ShareLinkCard } from "@/components/share-link-card"
@@ -15,7 +16,8 @@ import { db } from "@/lib/db"
 import { joinCode } from "@/lib/db/schema"
 import { AGENT_KEY_DAYS, AGENT_KEY_LIMIT } from "@/lib/agent-key"
 import { formatJoinCode } from "@/lib/join-code"
-import { activeShareLink, listAgentKeys, listMembers, listPasskeys, listTasks } from "@/lib/queries"
+import { googleEmail, CALENDAR_SCOPE } from "@/lib/meetings"
+import { activeShareLink, listAgentKeys, listGoogleAccounts, listMembers, listPasskeys, listTasks } from "@/lib/queries"
 import { todayISO } from "@/lib/schedule"
 import { requireMember } from "@/lib/session"
 import { hasSlack } from "@/lib/slack"
@@ -28,7 +30,7 @@ export const metadata: Metadata = { title: "Team" }
 export default async function TeamPage() {
   const me = await requireMember()
   const canInvite = me.role !== "member"
-  const [members, tasks, link, slack, code, keys, passkeys] = await Promise.all([
+  const [members, tasks, link, slack, code, keys, passkeys, google] = await Promise.all([
     listMembers(me.orgId),
     listTasks(me.orgId),
     activeShareLink(me.orgId),
@@ -40,6 +42,7 @@ export default async function TeamPage() {
       : undefined,
     listAgentKeys(me.orgId, me.user.id),
     listPasskeys(me.user.id),
+    listGoogleAccounts(me.user.id),
   ])
   const day = (d: Date) =>
     d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: process.env.APP_TIMEZONE ?? "Asia/Phnom_Penh" })
@@ -98,7 +101,21 @@ export default async function TeamPage() {
         />
       </Reveal>
 
-      <Reveal index={6} className="rounded-tile bg-card p-6 shadow-sm">
+      {google.length > 0 && (
+        <Reveal index={6} className="rounded-tile bg-card p-6 shadow-sm">
+          <h2 className="mb-2 text-lg">Google accounts</h2>
+          <GoogleAccountsCard
+            accounts={google.map((g) => ({
+              id: g.id,
+              email: googleEmail(g.idToken) ?? "Google account",
+              linked: day(g.createdAt),
+              calendar: !!g.scope?.includes(CALENDAR_SCOPE),
+            }))}
+          />
+        </Reveal>
+      )}
+
+      <Reveal index={7} className="rounded-tile bg-card p-6 shadow-sm">
         <h2 className="mb-2 text-lg">API keys</h2>
         <AgentKeysCard
           keys={keys.map((k) => ({
@@ -113,7 +130,7 @@ export default async function TeamPage() {
         />
       </Reveal>
 
-      <Reveal index={7} className="rounded-tile bg-card p-6 shadow-sm">
+      <Reveal index={8} className="rounded-tile bg-card p-6 shadow-sm">
         <h2 className="mb-2 text-lg">Team</h2>
         <TeamSettings name={me.orgName} canRename={canInvite} canLeave={me.role !== "owner"} />
       </Reveal>
