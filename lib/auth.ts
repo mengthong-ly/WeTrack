@@ -1,4 +1,4 @@
-import { passkey } from "@better-auth/passkey"
+import { getAuthenticatorName, passkey } from "@better-auth/passkey"
 import { betterAuth } from "better-auth"
 import { APIError } from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
@@ -93,3 +93,7 @@ export const auth = betterAuth({
     nextCookies(),
   ],
 })
+
+// What a passkey is called in WeTrack: the plugin stores no name, so the authenticator's model id (AAGUID) says
+// which password manager holds it ("iCloud Keychain").
+export const passkeyName = (p: { name: string | null; aaguid: string | null }) => p.name || getAuthenticatorName(p.aaguid) || "Passkey"

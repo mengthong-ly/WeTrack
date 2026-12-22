@@ -8,11 +8,12 @@ import { z } from "zod"
 
 import { inAgent } from "@/lib/agent"
 import { AGENT_KEY_DAYS, AGENT_KEY_LIMIT, hashAgentKey, newAgentKey } from "@/lib/agent-key"
-import { auth } from "@/lib/auth"
+import { auth, passkeyName } from "@/lib/auth"
 import { db } from "@/lib/db"
 import {
   activity,
   agentKey,
+  passkey,
   attachment,
   clientUpdate,
   comment,
@@ -949,6 +950,21 @@ export async function revokeAgentKey(id: string): Promise<Result> {
     .returning({ name: agentKey.name })
   if (!row) return { error: "Key not found." }
   await audit(me, "agent_key.revoke", { targetId: id, label: row.name })
+  refresh()
+  return {}
+}
+
+// A passkey you no longer trust (a lost phone): it stops signing you in, and every other device you're
+// signed in on is signed out, in case one of them is the lost one. This browser stays signed in.
+export async function removePasskey(id: string): Promise<Result> {
+  const me = await requireMember()
+  const [row] = await db
+    .delete(passkey)
+    .where(and(eq(passkey.id, id), eq(passkey.userId, me.user.id)))
+    .returning({ name: passkey.name, aaguid: passkey.aaguid })
+  if (!row) return { error: "Passkey not found." }
+  await auth.api.revokeOtherSessions({ headers: await headers() })
+  await audit(me, "passkey.remove", { targetId: id, label: passkeyName(row) })
   refresh()
   return {}
 }

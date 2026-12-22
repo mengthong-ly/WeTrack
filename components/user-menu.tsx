@@ -1,12 +1,13 @@
 "use client"
 
 import { CalendarCheckIcon, CalendarPlusIcon, ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon, MoonIcon, SunIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { toast } from "sonner"
 
 import { UserAvatar } from "@/components/bits"
 import { connectGoogle } from "@/components/connect-google"
 import { unsubscribe } from "@/components/inbox"
+import { addPasskey } from "@/components/passkeys-card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenuButton } from "@/components/ui/sidebar"
-import { PASSKEY_CANCELLED, authClient } from "@/lib/auth-client"
+import { authClient } from "@/lib/auth-client"
 
 export function UserMenu({
   user,
@@ -31,6 +32,7 @@ export function UserMenu({
   calendarConnected: boolean
 }) {
   const { resolvedTheme, setTheme } = useTheme()
+  const router = useRouter()
   return (
     <DropdownMenu>
       {/* The sidebar footer row: avatar, name and email; the avatar alone when the sidebar is collapsed. */}
@@ -68,7 +70,7 @@ export function UserMenu({
               Connect Google Calendar
             </DropdownMenuItem>
           ))}
-        <DropdownMenuItem onClick={addPasskey}>
+        <DropdownMenuItem onClick={async () => (await addPasskey()) && router.refresh()}>
           <KeyRoundIcon />
           Add a passkey
         </DropdownMenuItem>
@@ -97,16 +99,3 @@ export function UserMenu({
   )
 }
 
-// Face ID, Touch ID or a security key for this account; next time "Sign in with a passkey" skips the email code.
-// Cancelling the browser's prompt says nothing.
-async function addPasskey() {
-  const res = await authClient.passkey.addPasskey()
-  if (!res?.error) return void toast.success("Passkey added")
-  const code = "code" in res.error ? res.error.code : undefined
-  if (code && PASSKEY_CANCELLED.has(code)) return
-  toast.error(
-    code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED"
-      ? "This device already has a passkey for WeTrack."
-      : "Couldn't add a passkey. Try again.",
-  )
-}
