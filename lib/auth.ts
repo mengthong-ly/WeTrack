@@ -47,6 +47,31 @@ export const auth = betterAuth({
       if (!ADDS_SIGN_IN.has(ctx.path)) return
       if (!(await getAuthoritativeSessionFromCtx(ctx))) throw new APIError("UNAUTHORIZED", { message: "Sign in again to do this." })
     }),
+    // Every new passkey is emailed to the account's address, so one added without you (on a phone left unlocked,
+    // or before you noticed it was lost) doesn't go unseen. After the passkey is saved; a failed send only logs.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/passkey/verify-registration") return
+      const added = ctx.context.returned as { userId?: string; name?: string | null; aaguid?: string | null } | undefined
+      if (!added?.userId || added instanceof Error) return
+      const user = await ctx.context.internalAdapter.findUserById(added.userId)
+      if (!user) return
+      const when = new Date().toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: process.env.APP_TIMEZONE ?? "Asia/Phnom_Penh",
+      })
+      const name = passkeyName({ name: added.name ?? null, aaguid: added.aaguid ?? null })
+      const what = name === "Passkey" ? "A passkey" : `A passkey (${name})`
+      await sendEmail(
+        user.email,
+        "A passkey was added to your WeTrack account",
+        `${what} was added to your WeTrack account on ${when}. It can now sign you in.\n\n` +
+          `If this was you, there's nothing to do.\n\n` +
+          `If it wasn't, remove it now: ${appUrl}/team, under Passkeys. Removing it also signs you out on every other device.`,
+      ).catch((e) => ctx.context.logger.error("passkey-added email failed", e))
+    }),
   },
   databaseHooks: {
     session: {
