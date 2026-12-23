@@ -2,6 +2,8 @@ import { ArrowUpRightIcon, BrushIcon, GlobeIcon, PlusIcon, Settings2Icon } from 
 import Link from "next/link"
 
 import { UserAvatar } from "@/components/bits"
+import { Badge } from "@/components/coss/badge"
+import { Meter, MeterIndicator, MeterTrack } from "@/components/coss/meter"
 import { SideSection } from "@/components/editor-tools"
 import { listProjectLinks, projectTeam } from "@/lib/queries"
 import { linkHost } from "@/lib/link"
@@ -18,6 +20,7 @@ const row =
 export async function ProjectAside({ projectId, className }: { projectId: string; className?: string }) {
   const me = await requireMember()
   const [team, links] = await Promise.all([projectTeam(me.orgId, projectId), listProjectLinks(me.orgId, projectId)])
+  const max = meterMax(team)
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
@@ -25,14 +28,26 @@ export async function ProjectAside({ projectId, className }: { projectId: string
         {team.length ? (
           <ul>
             {team.map((p) => (
-              <li key={p.id} className="flex min-h-13 items-center gap-3 px-2.5 py-1.5">
+              <li key={p.id} className="flex min-h-13 items-center gap-3 px-2.5 py-2">
                 <UserAvatar user={p} className="size-8 ring-0" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm">{p.name}</span>
-                  <span className="text-xs text-muted-foreground">{ROLE[p.role as keyof typeof ROLE] ?? p.role}</span>
-                </span>
-                <span className="tabular shrink-0 text-sm text-muted-foreground">
-                  {p.tasks} {p.tasks === 1 ? "task" : "tasks"}
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm">{p.name}</span>
+                    {p.role !== "member" && (
+                      <Badge variant="outline" className="shrink-0 text-muted-foreground">
+                        {ROLE[p.role as keyof typeof ROLE] ?? p.role}
+                      </Badge>
+                    )}
+                    <span className="tabular ms-auto shrink-0 text-xs text-muted-foreground">
+                      {p.tasks} {p.tasks === 1 ? "task" : "tasks"}
+                    </span>
+                  </span>
+                  {/* Who carries the project, at a glance: each bar against the same scale. */}
+                  <Meter value={p.tasks} max={max} aria-label={`${p.name}'s share of the project's tasks`}>
+                    <MeterTrack className="h-1 rounded-full">
+                      <MeterIndicator className="rounded-full bg-primary" />
+                    </MeterTrack>
+                  </Meter>
                 </span>
               </li>
             ))}
@@ -64,4 +79,11 @@ export async function ProjectAside({ projectId, className }: { projectId: string
       </SideSection>
     </div>
   )
+}
+
+// The scale every person's load bar is drawn against.
+// Everyone's tasks added up, so a bar is that person's share. A task with two assignees counts for both, so shares
+// can add to more than 100%. Never 0, so an empty project still draws empty bars.
+function meterMax(team: { tasks: number }[]): number {
+  return Math.max(1, team.reduce((sum, p) => sum + p.tasks, 0))
 }
