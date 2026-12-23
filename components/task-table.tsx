@@ -9,13 +9,22 @@ import { toast } from "sonner"
 import { deleteTask, loadSubtasks, moveTask, updateTask } from "@/app/actions"
 import { AssigneePicker } from "@/components/assignee-picker"
 import { LabelTag, StatusIcon } from "@/components/bits"
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "@/components/coss/alert-dialog"
 import { Button } from "@/components/coss/button"
+import { Menu, MenuItem, MenuLinkItem, MenuPopup, MenuSeparator, MenuTrigger } from "@/components/coss/menu"
 import { Spinner } from "@/components/coss/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/coss/table"
 import { SortHead } from "@/components/data-table"
 import { Pick } from "@/components/pick"
 import { dragRow } from "@/components/row-drag"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { BrowserTask } from "@/components/task-browser"
 import type { MemberLite } from "@/lib/options"
 import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from "@/lib/db/enums"
@@ -270,15 +279,17 @@ function Row({
     })
   }
 
+  // The confirm stays open with its spinner until the server answers; a failure keeps it open to retry.
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, startDelete] = useTransition()
   function remove() {
-    const also = subtasks.total ? ` and its ${subtasks.total} sub-tasks` : ""
-    if (!confirm(`Delete “${t.title}”${also}? This can't be undone.`)) return
-    start(async () => {
+    startDelete(async () => {
       const res = await deleteTask(t.id)
       if (res.error) {
         toast.error(res.error)
         return
       }
+      setConfirming(false)
       toast.success("Task deleted")
       onRemoved?.(t.id)
     })
@@ -391,24 +402,41 @@ function Row({
           {formatDate(t.deadline) ?? "—"}
         </TableCell>
         <TableCell className="relative z-10 pe-3 text-right">
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          <Menu>
+            <MenuTrigger
+              render={<Button variant="ghost" size="icon" className="text-muted-foreground transition-[background-color,color,scale] active:scale-95" />}
               aria-label={`Actions for “${t.title}”`}
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground outline-none transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
             >
-              <MoreHorizontalIcon className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem render={<Link href={taskHref(t.projectId, t.id)} />}>
+              <MoreHorizontalIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuLinkItem render={<Link href={taskHref(t.projectId, t.id)} />}>
                 <PenLineIcon />
                 Open task
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={remove}>
+              </MenuLinkItem>
+              <MenuSeparator />
+              <MenuItem variant="destructive" onClick={() => setConfirming(true)}>
                 <Trash2Icon />
                 Delete task
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
+          <AlertDialog open={confirming} onOpenChange={(open) => !deleting && setConfirming(open)}>
+            <AlertDialogPopup>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete “{t.title}”?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {subtasks.total ? `Its ${subtasks.total} sub-tasks go with it. ` : ""}This can’t be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogClose render={<Button variant="ghost" disabled={deleting} />}>Cancel</AlertDialogClose>
+                <Button variant="destructive" loading={deleting} onClick={remove}>
+                  Delete task
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogPopup>
+          </AlertDialog>
         </TableCell>
       </TableRow>
       {open &&

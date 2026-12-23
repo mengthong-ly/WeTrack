@@ -4,7 +4,7 @@ import { ClipboardListIcon, FlagIcon, LayoutGridIcon, ListIcon, PlusIcon, Search
 import { motion } from "motion/react"
 import { useSearchParams } from "next/navigation"
 
-import { LabelTag, UserAvatar } from "@/components/bits"
+import { LabelTag, StatusIcon, UserAvatar } from "@/components/bits"
 import { Button } from "@/components/coss/button"
 import { NEW_TASK_EVENT } from "@/components/command-menu"
 import {
@@ -24,11 +24,12 @@ import { type GridTask, TaskGrid } from "@/components/task-grid"
 import { TaskPriorityTable } from "@/components/task-priority-table"
 import { type StatusCounts, TaskTable } from "@/components/task-table"
 import { TaskViewMenu } from "@/components/task-view-menu"
+import { STATUS } from "@/lib/labels"
 import type { MemberLite } from "@/lib/options"
 import { taskIdFromHref } from "@/lib/panel"
 import { assignable } from "@/lib/project-people"
 import type { LabelLite } from "@/lib/task-labels"
-import { groupByDate, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
+import { groupByDate, groupByStatus, normalizeParams, paramsKey, readParams, STATUS_TABS, type StatusTab, type TaskView } from "@/lib/task-views"
 import { type ListPage, useServerList } from "@/lib/use-server-list"
 import { cn } from "@/lib/utils"
 
@@ -126,7 +127,7 @@ export function TaskBrowser({
         description={view === "table" ? "Grouped by status. Drag to reorder." : "Overdue first, then by deadline."}
         actions={
           <>
-            <SearchField className="w-56 flex-none" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
+            <SearchField className="basis-full sm:w-56 sm:flex-none sm:basis-auto" value={params.q} onChange={(q) => set({ q: q || null }, { replace: true })} placeholder="Search tasks and people" />
             <TaskViewMenu
               summary={[status !== "all" && STATUS_LABEL[status], person && (person === meId ? "Me" : members.find((m) => m.id === person)?.name), label && (labels.find((l) => l.id === label)?.name ?? "Deleted label")].filter(Boolean).join(", ")}
               choices={[
@@ -187,7 +188,17 @@ export function TaskBrowser({
       >
       {view === "table" || rows.length === 0 ? (
         <DataFrame id={FRAME} title={FRAME_TITLE[status]} total={total} pending={pending} footer={total > 0 && pagination}>
-          {rows.length ? <TaskTable tasks={rows} counts={counts} searching={!!params.q} members={members} inProject={inProject} sort={params} doneTab={status === "done"} selectedId={taskId} compact={compact} /> : empty}
+          {rows.length ? (
+            <>
+              {/* Phones get the same page as status groups of one-line rows; the table needs ~900px to read. */}
+              <div className="hidden sm:block">
+                <TaskTable tasks={rows} counts={counts} searching={!!params.q} members={members} inProject={inProject} sort={params} doneTab={status === "done"} selectedId={taskId} compact={compact} />
+              </div>
+              <StatusGroups tasks={rows} counts={counts} selectedId={taskId} className="sm:hidden" />
+            </>
+          ) : (
+            empty
+          )}
         </DataFrame>
       ) : (
         // The other views show the same page of rows their own way, with the same pagination under them.
@@ -224,6 +235,24 @@ function DateGroups({ tasks, done, today, selectedId }: { tasks: BrowserTask[]; 
           </h2>
           <TaskList tasks={g.tasks} selectedId={selectedId} />
         </motion.section>
+      ))}
+    </div>
+  )
+}
+
+// The table's phone layout: each status as a heading over its tasks as compact rows (check, priority, title, deadline).
+function StatusGroups({ tasks, counts, selectedId, className }: { tasks: BrowserTask[]; counts: StatusCounts; selectedId: string | null; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-5 p-2", className)}>
+      {groupByStatus(tasks).map(({ status, tasks }) => (
+        <section key={status} aria-labelledby={`group-${status}`} className="flex flex-col gap-2">
+          <h3 id={`group-${status}`} className="flex items-center gap-2 px-2 text-sm">
+            <StatusIcon status={status} />
+            {STATUS[status].label}
+            <span className="tabular text-muted-foreground">{counts[status] ?? tasks.length}</span>
+          </h3>
+          <TaskList tasks={tasks} compact narrow selectedId={selectedId} />
+        </section>
       ))}
     </div>
   )

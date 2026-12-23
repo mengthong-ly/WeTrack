@@ -235,6 +235,18 @@
   body {
     @apply min-h-svh bg-sidebar text-base text-foreground;
     }
+  /* Feel native on phones: no grey flash on tap (every control has its own :active), no 300ms double-tap wait,
+     and a long press on a control doesn't select its label. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(button, a, [role="button"], [role="menuitem"]) {
+    touch-action: manipulation;
+  }
+  :is(button, [role="button"], [role="menuitem"]) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
   :is(h1, h2) {
     @apply font-heading;
     }
