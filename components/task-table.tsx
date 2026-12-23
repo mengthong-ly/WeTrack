@@ -197,10 +197,11 @@ function Handle({ title, onDrag, onStep }: { title: string; onDrag: (e: React.Po
 
 // A status over its tasks: far from the group above (32px), close to its own rows, its name in line with their titles.
 // One cell, not a colSpan: spanning the columns `compact` hides would bring them back as empty ones.
+// Sticky so the name stays in view when a narrow screen scrolls the table sideways (otherwise only its gap shows).
 function GroupHead({ status, count, open, onToggle }: { status: TaskStatus; count: number; open: boolean; onToggle: () => void }) {
   return (
     <TableRow className="pointer-events-none border-0">
-      <TableCell className="px-4 pt-8 pb-1 in-[tr:first-child]:pt-3">
+      <TableCell className="sticky left-0 px-4 pt-8 pb-1 in-[tr:first-child]:pt-3">
         <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle} className="pointer-events-auto gap-2 ps-1 pe-2 font-normal">
           <StatusIcon status={status} />
           <span className="ps-1.75">{STATUS[status].label}</span>
